@@ -16,7 +16,8 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 # Configuración de logs garantizada tanto en consola como en archivo data/transcriptor_service.log
-log_dir = BASE_DIR / "data"
+_env_data_dir = os.environ.get("TRANSCRIPTOR_DATA_DIR", "").strip()
+log_dir = Path(_env_data_dir).expanduser().resolve() if _env_data_dir else (BASE_DIR / "data")
 log_dir.mkdir(parents=True, exist_ok=True)
 log_file_path = log_dir / "transcriptor_service.log"
 

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>es</string>
+	<key>CFBundleDisplayName</key>
+	<string>Transcriptor Local</string>
+	<key>CFBundleExecutable</key>
+	<string>Transcriptor</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.transcriptor.app</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Transcriptor Local</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2.0</string>
+	<key>CFBundleVersion</key>
+	<string>1.2.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.2</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Transcriptor Local necesita acceso al micrófono para grabar tu voz durante las reuniones y transcribirla localmente sin enviar datos a la nube.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Transcriptor Local necesita capturar el audio del sistema para grabar a tus interlocutores en videollamadas (Teams, Meet, Zoom) de forma 100% local.</string>
+</dict>
+</plist>

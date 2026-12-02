@@ -45,10 +45,18 @@ class AppConfig:
         # Storage paths
         storage_cfg = raw.get("storage", {})
         self.base_dir = ROOT_DIR
-        self.db_path = ROOT_DIR / storage_cfg.get("db_path", "data/transcriptor.db")
-        self.audio_dir = ROOT_DIR / storage_cfg.get("audio_dir", "data/audio")
-        self.transcripts_dir = ROOT_DIR / storage_cfg.get("transcripts_dir", "data/transcripts")
-        self.minutes_dir = ROOT_DIR / storage_cfg.get("minutes_dir", "data/minutes")
+        env_data_dir = os.environ.get("TRANSCRIPTOR_DATA_DIR", "").strip()
+        if env_data_dir:
+            data_root = Path(env_data_dir).expanduser().resolve()
+            self.db_path = data_root / Path(storage_cfg.get("db_path", "data/transcriptor.db")).name
+            self.audio_dir = data_root / Path(storage_cfg.get("audio_dir", "data/audio")).name
+            self.transcripts_dir = data_root / Path(storage_cfg.get("transcripts_dir", "data/transcripts")).name
+            self.minutes_dir = data_root / Path(storage_cfg.get("minutes_dir", "data/minutes")).name
+        else:
+            self.db_path = ROOT_DIR / storage_cfg.get("db_path", "data/transcriptor.db")
+            self.audio_dir = ROOT_DIR / storage_cfg.get("audio_dir", "data/audio")
+            self.transcripts_dir = ROOT_DIR / storage_cfg.get("transcripts_dir", "data/transcripts")
+            self.minutes_dir = ROOT_DIR / storage_cfg.get("minutes_dir", "data/minutes")
 
         # Ensure directories exist
         self.db_path.parent.mkdir(parents=True, exist_ok=True)

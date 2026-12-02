@@ -1,0 +1,14 @@
+# Core Web & API Framework
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+pyyaml>=6.0.2
+httpx>=0.27.2
+
+# macOS Audio Capture (PortAudio universal2 bundled; system audio via Swift Core Audio Tap)
+sounddevice>=0.5.0
+numpy>=1.26.0
+soundfile>=0.12.1
+
+# Ultra-Fast Local Speech-to-Text (INT8 quantized on Apple Silicon CPU / Accelerate + NEON)
+faster-whisper>=1.0.3
