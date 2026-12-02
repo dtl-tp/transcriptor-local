@@ -13,7 +13,7 @@ from typing import Optional, List
 
 from ..config import config
 from ..domain.models import MeetingType
-from ..infrastructure.audio.wasapi_recorder import WASAPIAudioRecorder
+from ..infrastructure.audio.factory import create_audio_recorder
 from ..infrastructure.stt.whisper_adapter import FasterWhisperSTTAdapter
 from ..infrastructure.llm.local_llm_adapter import LocalLLMAdapter
 from ..infrastructure.storage.sqlite_repository import SQLiteMeetingRepository
@@ -31,7 +31,7 @@ def _safe_header_filename(title: str, suffix: str) -> str:
 app = FastAPI(title="Transcriptor Local", version="1.1.0")
 
 # Inyección de dependencias
-recorder = WASAPIAudioRecorder()
+recorder = create_audio_recorder()
 stt = FasterWhisperSTTAdapter()
 llm = LocalLLMAdapter()
 repo = SQLiteMeetingRepository()

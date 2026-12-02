@@ -159,6 +159,7 @@ class MeetingService:
         Verifica cancel_event en cada etapa para responder al instante si el usuario cancela.
         """
         try:
+            # En POSIX/macOS no usamos os.nice() porque afectaría a todo el proceso (audio/FastAPI), no solo al hilo.
             if sys.platform == "win32":
                 try:
                     import ctypes
