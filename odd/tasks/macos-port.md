@@ -13,8 +13,8 @@ Target: Apple Silicon arm64 / macOS 14.2+ (referencia validada: M1 macOS 27.0.1 
 - S8: Recordar al usuario en cada transición de fase qué modelo, perfil `Orchestrator` y nivel `--effort` de Antigravity seleccionar según `preferences/antigravity-model-matrix`.
 
 ## Tasks
-- [ ] T0 | Specs: S1-S8 | Route: inline (Gemini 4 Neon High/Medium) | Model: Gemini 4 Neon (High -> Medium) | Commit: pending
-- [ ] T1 | Specs: S2, S8 | Route: inline (Orchestrator Estándar Ágil: Neon Med + Hydrogen Med) | Model: Orchestrator (Neon Med + Hydrogen Med) | Commit: pending
+- [x] T0 | Specs: S1-S8 | Route: inline (Gemini 4 Neon High/Medium) | Model: Gemini 4 Neon (High -> Medium) | Commit: 9404cb3
+- [x] T1 | Specs: S2, S8 | Route: inline (Orchestrator Estándar Ágil: Neon Med + Hydrogen Med) | Model: Orchestrator (Neon Med + Hydrogen Med) | Commit: 86a0f7c
 - [ ] T2 | Specs: S1, S3, S6, S7 | Route: research (GitHub MCP + search_web) | Model: Gemini 4 Neon (Medium) | Commit: pending
 - [ ] T3a | Specs: S1, S2, S3, S7 | Route: inline/standalone | Model: Gemini 4 Neon (High, escalar a xhigh solo si hay race/timing crítico) | Commit: pending
 - [ ] T3b | Specs: S2, S3 | Route: Orchestrator Alta Precisión | Model: Orchestrator (Neon High + Hydrogen High) | Commit: pending
