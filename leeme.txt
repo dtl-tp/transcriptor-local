@@ -1,0 +1,113 @@
+======================================================================
+  TRANSCRIPTOR LOCAL — PAQUETE CORPORATIVO OFFLINE
+  Reuniones e IA 100% Local | Compatible con Antivirus Corporativos
+======================================================================
+
+Este paquete contiene la aplicación "Transcriptor Local" completamente
+autónoma, pre-configurada y lista para usar en equipos con controles de
+seguridad corporativa y antivirus empresariales.
+
+----------------------------------------------------------------------
+1. CARACTERÍSTICAS DE SEGURIDAD Y PRIVACIDAD
+----------------------------------------------------------------------
+- 100% OFFLINE (Air-Gapped): No requiere conexión a internet. Los modelos
+  de transcripción (Whisper small cuantizado INT8) están pre-empaquetados
+  físicamente en la carpeta "models/".
+- CERO VENTANAS DE CONSOLA: Se ejecuta utilizando el binario nativo
+  "pythonw.exe" (subsistema GUI de Windows), por lo que NO abre ninguna
+  ventana negra de PowerShell ni de comandos (CMD).
+- COMPATIBLE CON ANTIVIRUS CORPORATIVOS: El ejecutable cuenta con firma digital válida y
+  oficial de Microsoft / Python Software Foundation. No utiliza scripts
+  VBScript ni empaquetadores sospechosos (PyInstaller) que activen falsos
+  positivos de antivirus.
+- SIN PERMISOS DE ADMINISTRADOR: No requiere privilegios elevados ni
+  escribir en C:\Program Files. Se ejecuta o instala en tu espacio de
+  usuario estándar (%LOCALAPPDATA%).
+- COLA EN SEGUNDO PLANO Y COMPRESIÓN OPUS: Las llamadas se graban sin
+  bloquearte para la siguiente reunión. El procesamiento de IA se pausa
+  automáticamente si detecta que estás en una reunión en vivo (0% de CPU
+  durante tus llamadas). Los audios se comprimen un ~90% a formato Opus.
+
+----------------------------------------------------------------------
+2. INSTRUCCIONES DE PUESTA EN MARCHA (Elige una opción)
+----------------------------------------------------------------------
+
+OPCIÓN A: INSTALACIÓN EN 1 CLIC (Recomendada para PC de la empresa)
+1. Descomprime este archivo ZIP en cualquier ubicación temporal
+   (por ejemplo, en Descargas o un pendrive).
+2. Haz doble clic sobre:
+      instalar_corporativo.bat
+   (Si ya tenías una versión anterior, este script la actualizará
+   automáticamente de forma limpia).
+3. Se creará el acceso directo "Transcriptor Local" en tu Escritorio
+   y en tu Menú Inicio.
+4. Ya puedes borrar la carpeta temporal.
+
+OPCIÓN B: MODO PORTABLE (Sin instalar nada)
+1. Descomprime este archivo ZIP en la carpeta donde desees conservarlo
+   (por ejemplo, C:\Users\<tu-usuario>\Transcriptor o un pendrive).
+2. Haz doble clic en:
+      iniciar_silencioso.bat
+   para arrancar directamente sin consola, o en "crear_acceso_directo.bat"
+   para generar el icono en el Escritorio.
+
+----------------------------------------------------------------------
+3. CÓMO USAR LA APLICACIÓN
+----------------------------------------------------------------------
+1. Haz doble clic en el ícono "Transcriptor Local" de tu Escritorio
+   (o ejecuta "iniciar_silencioso.bat").
+2. A los 2-3 segundos arrancará en segundo plano y abrirá automáticamente
+   tu navegador web predeterminado en:
+      http://127.0.0.1:8765
+3. Haz clic en "+ Nueva Reunión":
+   - Selecciona "Reunión Virtual" si estás en Teams, Zoom, Google Meet o
+     escuchando audio en el PC (capturará tu micro y a tus interlocutores
+     por separado).
+   - O selecciona "Reunión Presencial" si estás en una sala.
+4. Durante la llamada puedes tomar notas en vivo en el "Scratchpad".
+5. Al pulsar "Finalizar Grabación", la grabación se detiene instantáneamente
+   y queda lista para otra reunión de inmediato. En segundo plano se
+   transcribe, se sintetiza el acta y se comprime el audio.
+
+----------------------------------------------------------------------
+4. GESTIÓN DEL ALMACENAMIENTO Y LOGS DE DIAGNÓSTICO
+----------------------------------------------------------------------
+- Almacenamiento: En la parte inferior izquierda de la interfaz web
+  encontrarás el botón "💾 Almacenamiento" para ver el espacio utilizado
+  y liberar audios antiguos con más de 7 días (conservando el 100% de las
+  actas, notas y transcripciones escritas).
+- Logs de Diagnóstico: Puedes ver o copiar el historial técnico en cualquier
+  momento pulsando el botón "📋 Logs de Diagnóstico" o abriendo el archivo:
+     data/transcriptor_service.log
+
+----------------------------------------------------------------------
+5. CÓMO APAGAR LA APLICACIÓN
+----------------------------------------------------------------------
+Como la aplicación no tiene ventana de consola abierta, para cerrarla
+simplemente haz clic en el botón rojo:
+   [ ⏹️ Detener y Salir ]
+situado en la parte inferior de la barra lateral izquierda de la web.
+Esto cerrará el servicio y liberará la memoria inmediatamente.
+
+----------------------------------------------------------------------
+6. DÓNDE ESTÁN TUS DOCUMENTOS
+----------------------------------------------------------------------
+Toda la información se guarda exclusivamente en tu disco local dentro de
+la carpeta "data/":
+- data/transcripts/ -> Transcripciones originales completas (.txt)
+- data/minutes/     -> Actas ejecutivas estructuradas en Markdown (.md)
+- data/audio/       -> Grabaciones de audio comprimidas (.ogg / .wav)
+
+----------------------------------------------------------------------
+7. CÓMO DESINSTALAR LA APLICACIÓN
+----------------------------------------------------------------------
+Si en algún momento deseas eliminar Transcriptor Local de tu PC:
+1. Haz doble clic en el archivo:
+      desinstalar.bat
+   (O búscalo en el Menú Inicio como "Desinstalar Transcriptor" o en
+   Windows Configuración -> Aplicaciones -> Aplicaciones instaladas).
+2. El asistente cerrará los procesos en segundo plano, te ofrecerá
+   hacer una copia de seguridad opcional de tus actas y notas en el
+   Escritorio, y eliminará de forma limpia los accesos directos y la
+   carpeta del programa (%LOCALAPPDATA%\Transcriptor).
+======================================================================

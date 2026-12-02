@@ -1,0 +1,26 @@
+# Datos privados, grabaciones, actas locales y SQLite
+data/
+*.db
+*.db-wal
+*.db-shm
+*.wav
+*.ogg
+*.log
+
+# Modelos pesados y runtimes/entornos locales
+models/
+runtime/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Paquetes, accesos directos con metadatos locales y SO
+*.zip
+*.lnk
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.vscode/
+.idea/

@@ -1,0 +1,32 @@
+app:
+  name: "Transcriptor"
+  host: "127.0.0.1"
+  port: 8765
+  auto_open_browser: true
+
+audio:
+  sample_rate: 16000
+  mic_device: null               # null = Micrófono por defecto del sistema
+  speaker_loopback_device: null  # null = Salida de audio/altavoces por defecto (WASAPI loopback)
+  chunk_duration_sec: 1.0        # Buffer de actualización para medidores de volumen
+
+stt:
+  engine: "faster-whisper"
+  model_size: "small"            # "base" (~145MB), "small" (~480MB recomendado), "medium" (~1.5GB), "large-v3-turbo" (~1.6GB)
+  device: "cpu"                  # "cpu" con optimizaciones INT8 para no exigir GPU
+  compute_type: "int8"           # Cuantización a 8 bits: ultra ligera y rápida
+  beam_size: 5                   # 5 = Búsqueda por haz de alta precisión (vs 1 greedy)
+  vad_filter: true               # Silero VAD para filtrar ruidos y silencios
+  default_language: "es"         # "es" para español, "en" para inglés, o null para autodetectar
+
+llm:
+  engine: "ollama"               # "ollama", "openai-compatible", o "builtin-fallback"
+  endpoint: "http://127.0.0.1:11434"
+  model: "qwen2.5:1.5b"          # Modelos recomendados: qwen2.5:1.5b o llama3.2:1b
+  temperature: 0.2
+
+storage:
+  db_path: "data/transcriptor.db"
+  audio_dir: "data/audio"
+  transcripts_dir: "data/transcripts"
+  minutes_dir: "data/minutes"

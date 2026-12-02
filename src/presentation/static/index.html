@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcriptor - Reuniones e IA 100% Local</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar: Historial de Reuniones -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <span class="logo-icon">🎙️</span>
+          <h2>Transcriptor</h2>
+        </div>
+        <button id="btn-new-meeting" class="btn btn-primary">+ Nueva Reunión</button>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="Buscar en actas y audios...">
+      </div>
+
+      <div class="history-section">
+        <h3>Historial Local</h3>
+        <ul id="meetings-list" class="meetings-list">
+          <!-- Renderizado dinámico -->
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="privacy-badge">
+          <span class="status-dot green"></span>
+          <span>100% On-Device / Cero Nube</span>
+        </div>
+
+        <button id="btn-open-storage" class="storage-btn" title="Gestionar espacio de audio en disco">
+          <span>💾 Almacenamiento</span>
+          <span id="storage-summary-badge">...</span>
+        </button>
+
+        <button id="btn-open-logs" class="btn btn-secondary" style="width: 100%; margin-top: 8px; font-size: 11px; padding: 6px 10px; border-radius: 4px;" title="Ver logs del sistema para diagnóstico">
+          📋 Logs de Diagnóstico
+        </button>
+
+        <button id="btn-shutdown" class="btn btn-outline-danger" style="width: 100%; margin-top: 8px; font-size: 11px; padding: 6px 10px; border-radius: 4px;" title="Detener el servicio y salir">
+          ⏹️ Detener y Salir
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Barra Global Flotante de Grabación en Curso -->
+      <div id="live-recording-global-banner" class="live-global-banner" style="display:none;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="record-pulse"></span>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:#f87171;display:flex;align-items:center;gap:8px;">
+              <span>🔴 Grabación en curso:</span>
+              <span id="global-banner-title" style="color:#ffffff;">Reunión actual</span>
+            </div>
+            <span style="font-size:11px;color:var(--text-muted);">El audio de tu micrófono y de la llamada se están capturando</span>
+          </div>
+          <span id="global-banner-timer" class="badge" style="background:#ef4444;color:white;font-family:var(--font-mono);font-size:13px;padding:4px 8px;border-radius:4px;">00:00</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button id="btn-global-goto-live" class="btn btn-sm btn-secondary" style="font-size:12px;">🎙️ Ver Grabación en Vivo</button>
+          <button id="btn-global-stop-meeting" class="btn btn-sm btn-danger" style="font-size:12px;">⏹️ Finalizar Grabación</button>
+        </div>
+      </div>
+
+      <!-- Vista 1: Estado Inicial / Bienvenida -->
+      <section id="view-empty" class="view-panel active">
+        <div class="empty-state">
+          <div class="empty-icon">📝</div>
+          <h2>Listo para tu próxima reunión</h2>
+          <p>Graba llamadas de Teams, Zoom, Google Meet o reuniones presenciales. Todo el procesamiento y transcripción ocurre en tu máquina sin tocar la nube.</p>
+          <button class="btn btn-primary btn-lg" onclick="document.getElementById('btn-new-meeting').click()">Iniciar Grabación</button>
+        </div>
+      </section>
+
+      <!-- Vista 2: Grabación en Vivo (Scratchpad + Medidores) -->
+      <section id="view-live" class="view-panel">
+        <div class="live-header">
+          <div class="live-info">
+            <span class="record-pulse"></span>
+            <input type="text" id="live-title" class="editable-title" value="Reunión en curso">
+            <span id="live-timer" class="live-timer">00:00</span>
+          </div>
+
+          <!-- Vúmetros de audio -->
+          <div class="meters-container">
+            <div class="meter-box">
+              <span class="meter-label">Mic (Tú)</span>
+              <div class="meter-bar"><div id="meter-mic" class="meter-fill"></div></div>
+            </div>
+            <div class="meter-box" id="meter-box-loopback">
+              <span class="meter-label">Llamada</span>
+              <div class="meter-bar"><div id="meter-loopback" class="meter-fill"></div></div>
+            </div>
+          </div>
+
+          <button id="btn-stop-meeting" class="btn btn-danger">Finalizar Grabación</button>
+        </div>
+
+        <div class="live-body">
+          <div class="scratchpad-container">
+            <div class="scratchpad-header">
+              <span>Bloc de notas rápido (guía para el resumen de la IA)</span>
+              <span class="hint">Escribe viñetas o acuerdos durante la llamada</span>
+            </div>
+            <textarea id="live-scratchpad" placeholder="Escribe aquí puntos clave, tareas o cifras acordadas durante la reunión...
+- Presupuesto aprobado
+- Juan envía propuesta el viernes
+- Próxima sesión en dos semanas"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista 3: Detalle de Reunión (Acta + Transcripción Original) -->
+      <section id="view-detail" class="view-panel">
+        <div class="detail-header">
+          <div>
+            <h1 id="detail-title">Título de la Reunión</h1>
+            <div class="meta-row">
+              <span id="detail-date" class="badge">Fecha</span>
+              <span id="detail-type" class="badge">Tipo</span>
+              <span id="detail-duration" class="badge">Duración</span>
+              <span id="detail-status-badge" class="badge">Completado</span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button id="btn-process-meeting" class="btn btn-primary" style="display:none;">🚀 Transcribir y Generar Acta</button>
+            <button id="btn-cancel-processing" class="btn btn-danger" style="display:none;">🛑 Cancelar</button>
+            <button id="btn-copy-minutes" class="btn btn-secondary">📋 Copiar Acta</button>
+            <a id="btn-download-minutes" class="btn btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Descargar acta en formato Markdown (.md)" download>
+              ⬇️ Descargar Acta (.md)
+            </a>
+            <button id="btn-delete-meeting" class="btn btn-outline-danger">Eliminar Reunión</button>
+          </div>
+        </div>
+
+        <!-- Banner de Grabación Activa dentro de Detalle -->
+        <div id="detail-recording-banner" class="recording-alert-box" style="display:none;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);border-radius:8px;padding:14px 18px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <strong style="color:#f87171;font-size:14px;display:flex;align-items:center;gap:8px;">
+                <span class="record-pulse"></span> Esta reunión se está grabando actualmente en directo
+              </strong>
+              <p style="font-size:12px;color:var(--text-muted);margin-top:4px;margin-bottom:0;">
+                El audio se está capturando en tiempo real. Para tomar apuntes en vivo o finalizar la grabación, regresa a la vista en vivo.
+              </p>
+            </div>
+            <button id="btn-detail-return-live" class="btn btn-primary" style="font-size:12px;white-space:nowrap;margin-left:16px;">
+              🎙️ Ir a Grabación en Vivo
+            </button>
+          </div>
+        </div>
+
+        <!-- Banner de Audio Grabado listo para procesar bajo demanda -->
+        <div id="detail-ready-banner" class="ready-banner" style="display:none;background:rgba(2,132,199,0.12);border:1px solid rgba(2,132,199,0.35);border-radius:8px;padding:14px 18px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <strong style="color:#38bdf8;font-size:14px;display:flex;align-items:center;gap:8px;">
+                🎙️ Grabación guardada y lista para procesar
+              </strong>
+              <p style="font-size:12px;color:var(--text-muted);margin-top:4px;margin-bottom:0;">
+                El audio está listo para escuchar. Haz clic en "Transcribir y Generar Acta" cuando desees que la IA procese la conversación.
+              </p>
+            </div>
+            <button id="btn-banner-process" class="btn btn-primary" style="font-size:13px;white-space:nowrap;margin-left:16px;">
+              🚀 Procesar Ahora
+            </button>
+          </div>
+        </div>
+
+        <!-- Banner de procesamiento activo con opción de cancelación -->
+        <div id="detail-processing-banner" class="processing-banner" style="display:none;display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:12px;flex:1;">
+            <div class="spinner-icon"></div>
+            <div>
+              <strong id="processing-banner-title">Procesando con IA local</strong>
+              <p id="processing-banner-desc" style="font-size:12px;color:var(--text-muted);margin-top:2px;margin-bottom:0;">
+                Transcribiendo audio y sintetizando acta en tu equipo.
+              </p>
+            </div>
+          </div>
+          <button id="btn-banner-cancel" class="btn btn-sm btn-danger" style="margin-left:12px;white-space:nowrap;">
+            🛑 Cancelar
+          </button>
+        </div>
+
+        <!-- Reproductor de Audio si está disponible -->
+        <div id="audio-player-container" class="audio-player-box" style="display:none;">
+          <div style="display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap;">
+            <span style="font-size:13px;font-weight:500;white-space:nowrap;">Audio Grabado:</span>
+            <audio id="audio-element" controls style="flex:1;min-width:220px;height:36px;"></audio>
+            <button id="btn-toggle-audio-mode" class="btn btn-sm btn-secondary" style="font-size:11px;padding:6px 10px;white-space:nowrap;" title="Alterna entre escuchar la reunión combinada en ambos oídos (Mono Centrado) o separada por canal (Estéreo L/R)">
+              🔊 Modo: Centrado
+            </button>
+            <a id="btn-download-audio" class="btn btn-sm btn-secondary" style="font-size:11px;padding:6px 10px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Descargar archivo de audio de la reunión" download>
+              ⬇️ Descargar
+            </a>
+            <button id="btn-delete-audio" class="btn btn-outline-danger" style="font-size:11px;padding:6px 10px;white-space:nowrap;" title="Elimina el archivo de audio para liberar espacio en disco. El texto del acta y la transcripción se conservan intactos.">
+              🗑️ Liberar audio
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabs Switcher -->
+        <div class="tabs-nav">
+          <button class="tab-btn active" data-tab="tab-minutes">📄 Acta de Resumen</button>
+          <button class="tab-btn" data-tab="tab-transcript">🗣️ Transcripción Original con Oradores</button>
+          <button class="tab-btn" data-tab="tab-notes">✍️ Apuntes del Usuario</button>
+        </div>
+
+        <!-- Tab 1: Acta de Reunión -->
+        <div id="tab-minutes" class="tab-pane active">
+          <div id="detail-minutes" class="markdown-body">
+            <!-- Renderizado del acta -->
+          </div>
+        </div>
+
+        <!-- Tab 2: Transcripción Original -->
+        <div id="tab-transcript" class="tab-pane">
+          <div class="transcript-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+            <p class="transcript-info" style="margin:0;font-size:13px;color:var(--text-muted);">Documento íntegro con oradores identificados palabra por palabra:</p>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button id="btn-copy-transcript" class="btn btn-sm btn-secondary">📋 Copiar Transcripción</button>
+              <a id="btn-download-transcript" class="btn btn-sm btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Descargar la transcripción completa en formato Markdown (.md)" download>
+                ⬇️ Descargar Transcripción (.md)
+              </a>
+            </div>
+          </div>
+          <div id="detail-transcript" class="transcript-timeline">
+            <!-- Lista de frases por orador -->
+          </div>
+        </div>
+
+        <!-- Tab 3: Apuntes Originales -->
+        <div id="tab-notes" class="tab-pane">
+          <div id="detail-scratchpad" class="scratchpad-read">
+            <!-- Apuntes tomados en vivo -->
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Nueva Reunión -->
+  <div id="modal-new" class="modal">
+    <div class="modal-content">
+      <h3>Iniciar Nueva Reunión</h3>
+      <div class="form-group">
+        <label for="new-title">Título de la reunión:</label>
+        <input type="text" id="new-title" placeholder="Ej: Sincronización semanal de equipo">
+      </div>
+      <div class="form-group">
+        <label>Tipo de reunión:</label>
+        <div class="radio-cards">
+          <label class="radio-card">
+            <input type="radio" name="new-type" value="virtual" checked>
+            <div>
+              <strong>Llamada Virtual (Teams, Zoom, Meet)</strong>
+              <p>Graba tu micrófono y el audio del sistema separando interlocutores.</p>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="new-type" value="in_person">
+            <div>
+              <strong>Reunión Presencial</strong>
+              <p>Graba únicamente mediante tu micrófono físico.</p>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-cancel-modal" class="btn btn-secondary">Cancelar</button>
+        <button id="btn-confirm-start" class="btn btn-primary">Comenzar Grabación</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Almacenamiento -->
+  <div id="modal-storage" class="modal">
+    <div class="modal-content">
+      <h3>💾 Gestión del Almacenamiento</h3>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
+        Los audios grabados se comprimen automáticamente a formato Opus (~25 MB/hora). Las actas y transcripciones de texto ocupan solo unos pocos kilobytes y se conservan para siempre.
+      </p>
+
+      <div style="background:var(--bg-input);padding:14px;border-radius:8px;border:1px solid var(--border);margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;">
+          <span>Espacio total usado en audios:</span>
+          <strong id="storage-total-mb">0 MB</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;">
+          <span>Cantidad de grabaciones:</span>
+          <span id="storage-total-files">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:#f59e0b;">
+          <span>Audios con más de 7 días:</span>
+          <strong id="storage-old-mb">0 MB (<span id="storage-old-count">0</span> archivos)</strong>
+        </div>
+      </div>
+
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">
+        💡 <strong>Nota:</strong> Al liberar espacio de audios antiguos, <em>las actas, notas y transcripciones escritas permanecerán 100% intactas</em> en tu historial.
+      </p>
+
+      <div class="modal-actions" style="justify-content:space-between;">
+        <button id="btn-cleanup-old" class="btn btn-outline-danger" style="font-size:12px;">
+          🧹 Liberar audios > 7 días
+        </button>
+        <button id="btn-close-storage" class="btn btn-secondary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Logs de Diagnóstico -->
+  <div id="modal-logs" class="modal">
+    <div class="modal-content" style="width:720px;max-width:90vw;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3>📋 Registro de Diagnóstico y Logs</h3>
+        <button id="btn-copy-logs" class="btn btn-sm btn-secondary">Copiar Logs</button>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
+        Ruta física: <code>data/transcriptor_service.log</code>. Podés copiar este contenido para diagnóstico técnico.
+      </p>
+      <pre id="logs-container" style="background:#090d16;color:#a5f3fc;font-family:var(--font-mono);font-size:11px;padding:12px;border-radius:6px;border:1px solid var(--border);height:320px;overflow-y:auto;white-space:pre-wrap;line-height:1.4;"></pre>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button id="btn-refresh-logs" class="btn btn-secondary" style="font-size:12px;">🔄 Actualizar</button>
+        <button id="btn-close-logs" class="btn btn-primary" style="font-size:12px;">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
