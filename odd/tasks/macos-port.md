@@ -12,10 +12,17 @@ Target: Apple Silicon arm64 / macOS 14.2+ (referencia validada: M1 macOS 27.0.1 
 - S7: Documentación ligera de reglas e invariantes macOS dentro de este documento ODD y su espejo en Engram, sin crear una skill adicional dedicada.
 - S8: Recordar al usuario en cada transición de fase qué modelo, perfil `Orchestrator` y nivel `--effort` de Antigravity seleccionar según `preferences/antigravity-model-matrix`.
 
+## T2 Technical Contract (Verified)
+- **Helper Swift (`macos/audio-tap/main.swift`)**: archivo único sin dependencias SPM, compilable con `swiftc -O -target arm64-apple-macos14.2` (habilita Opción A precompilada en GitHub Actions y Opción B compilación local en ~3s sin cuarentena de Gatekeeper). Basado en patrón `makeusabrew/audiotee` (MIT): `AudioHardwareCreateProcessTap` (`CATapDescription`, macOS 14.2+) + private Aggregate Device (`kAudioAggregateDeviceTapListKey`) + `IOProc`.
+- **Contrato de Streams**: `stdout` = PCM raw signed 16-bit little-endian (`int16`), 1 canal (mono), 16,000 Hz; `stderr` = eventos JSON de una línea (`started`, `restarted`, `tcc_silence_suspected`, `error`); parada limpia vía `SIGTERM`/`SIGINT`.
+- **Resiliencia Bluetooth/AirPods (A2DP ↔ HFP) y TCC**: listener de cambio de dispositivo y sample rate + **buffer flow watchdog** (>2.5s sin callbacks `IOProc` → `teardown` + espera ~300ms + recreación automática del tap sin cortar la reunión ni perder el *wall-clock alignment*). Si se reciben >3s iniciales con `RMS == 0.0`, emitir evento `tcc_silence_suspected` guiando al permiso `NSAudioCaptureUsageDescription` en *Privacidad y Seguridad*.
+- **Adaptador Python (`src/infrastructure/audio/macos_recorder.py`)**: Canal 0 (Izquierdo, Micrófono) vía `sounddevice` (rueda PyPI `universal2` con `libportaudio.dylib` embebido, cero Homebrew); Canal 1 (Derecho, Sistema) vía subproceso `transcriptor-audio-tap`; alineación *wall-clock* idéntica a `WASAPIAudioRecorder` escribiendo WAV estéreo 16 kHz 16-bit bit-a-bit compatible con `FasterWhisperSTTAdapter`.
+- **Runtime y STT Offline (`arm64`)**: `astral-sh/python-build-standalone` **Python 3.12** (`aarch64-apple-darwin-install_only_stripped.tar.gz`) + ruedas oficiales `macosx_arm64` de `faster-whisper`/`ctranslate2` (`device="cpu"`, `compute_type="int8"` con Apple Accelerate + ARM NEON), `sounddevice`, `soundfile`, `numpy`, `fastapi`, `uvicorn`.
+
 ## Tasks
 - [x] T0 | Specs: S1-S8 | Route: inline (Gemini 4 Neon High/Medium) | Model: Gemini 4 Neon (High -> Medium) | Commit: 9404cb3
 - [x] T1 | Specs: S2, S8 | Route: inline (Orchestrator Estándar Ágil: Neon Med + Hydrogen Med) | Model: Orchestrator (Neon Med + Hydrogen Med) | Commit: 86a0f7c
-- [ ] T2 | Specs: S1, S3, S6, S7 | Route: research (GitHub MCP + search_web) | Model: Gemini 4 Neon (Medium) | Commit: pending
+- [x] T2 | Specs: S1, S3, S6, S7 | Route: research (search_web; GitHub MCP devolvió Bad credentials) | Model: Gemini 4 Neon (Medium) | Commit: docs(odd) T2 contract
 - [ ] T3a | Specs: S1, S2, S3, S7 | Route: inline/standalone | Model: Gemini 4 Neon (High, escalar a xhigh solo si hay race/timing crítico) | Commit: pending
 - [ ] T3b | Specs: S2, S3 | Route: Orchestrator Alta Precisión | Model: Orchestrator (Neon High + Hydrogen High) | Commit: pending
 - [ ] T4 | Specs: S1, S4, S5, S6 | Route: Orchestrator Alta Precisión | Model: Orchestrator (Neon High + Hydrogen High) | Commit: pending
@@ -27,3 +34,4 @@ Target: Apple Silicon arm64 / macOS 14.2+ (referencia validada: M1 macOS 27.0.1 
 - L2: Datos de hardware y estrategia del usuario: compañero con Mac M1 versión macOS 27.0.1; MDM desconocido (asumir NO por defecto, con comando de verificación entregado); solo Apple Silicon; versión inicial 100% autocontenida (sin Ollama por ahora); build con GitHub Actions desde Windows; disponibilidad para 2-3 pruebas reales en Mac M1.
 - L3: Cierre de decisiones Fase 0: repo GitHub público sanitizado sin datos privados/personales/corporativos; entrega Opción A (`.app`) con fallback automático a Opción B (compilación local Swift + `.command` si MDM restringe); distribución por Google Drive o GitHub Releases; reglas macOS en formato ligero (ODD + Engram).
 - L4: Autorización del usuario: "Adelante con cierre de T0 y T1".
+- L5: Autorización del usuario ("sí, adelante") y cierre de T2 (investigación técnica verificada: patrón `makeusabrew/audiotee` MIT, Core Audio Process Taps + watchdog AirPods A2DP↔HFP + detección TCC, `sounddevice` universal2 para mic, `python-build-standalone` Python 3.12 `arm64`, `faster-whisper`/`ctranslate2` INT8 con Apple Accelerate + ARM NEON). Nota: MCP `github` devolvió `Authentication Failed: Bad credentials`.
