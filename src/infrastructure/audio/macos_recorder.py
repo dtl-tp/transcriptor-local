@@ -44,6 +44,7 @@ class MacOSAudioRecorder(AudioRecorderPort):
         clock: Callable[[], float] = time.perf_counter,
         sample_rate: Optional[int] = None,
         audio_dir: Optional[Path] = None,
+        restart_delay_sec: float = 0.5,
     ):
         self._tap_binary_path = Path(tap_binary_path) if tap_binary_path else None
         self._subprocess_factory = subprocess_factory or subprocess.Popen
@@ -51,6 +52,7 @@ class MacOSAudioRecorder(AudioRecorderPort):
         self._clock = clock
         self._sample_rate = int(sample_rate or config.sample_rate)
         self._audio_dir = Path(audio_dir) if audio_dir else config.audio_dir
+        self._restart_delay_sec = max(0.0, float(restart_delay_sec))
 
         self._is_recording = False
         self._meeting_id: Optional[str] = None
@@ -351,9 +353,10 @@ class MacOSAudioRecorder(AudioRecorderPort):
             if restarts <= self.MAX_TAP_RESTARTS:
                 print(
                     f"[macOS Recorder] El helper Core Audio Tap terminó inesperadamente. "
-                    f"Reintento {restarts}/{self.MAX_TAP_RESTARTS} en 0.5s..."
+                    f"Reintento {restarts}/{self.MAX_TAP_RESTARTS} en {self._restart_delay_sec}s..."
                 )
-                time.sleep(0.5)
+                if self._restart_delay_sec > 0:
+                    time.sleep(self._restart_delay_sec)
 
         if self._is_recording:
             print("[macOS Recorder] Límite de reintentos del tap alcanzado. Continuando con silencio de respaldo en Canal 1.")
