@@ -1,0 +1,87 @@
+name: Build & Verify macOS (Apple Silicon)
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_whisper_model:
+        description: "Incluir modelo offline faster-whisper-small (~464 MB) en el ZIP"
+        required: false
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  verify-macos:
+    name: Compile Swift & Run Contract Tests (macOS arm64)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Swift compilation (Apple Silicon arm64)
+        run: |
+          mkdir -p /tmp/transcriptor-bin
+          swiftc -O -target arm64-apple-macos14.2 \
+            -framework CoreAudio -framework AVFoundation -framework AudioToolbox -framework Foundation \
+            macos/audio-tap/main.swift -o /tmp/transcriptor-bin/transcriptor-audio-tap
+          swiftc -O -target arm64-apple-macos14.2 \
+            -framework Foundation \
+            macos/launcher/main.swift -o /tmp/transcriptor-bin/Transcriptor
+          file /tmp/transcriptor-bin/transcriptor-audio-tap /tmp/transcriptor-bin/Transcriptor
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install macOS Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-macos.txt
+
+      - name: Run unit & contract tests on macOS
+        run: |
+          python -m unittest discover -s tests -v
+
+  package-macos:
+    name: Build Offline Package (Transcriptor-macOS-arm64.zip)
+    needs: verify-macos
+    runs-on: macos-latest
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build offline macOS bundle
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x macos/build_macos_package.sh macos/instalar_mac.command macos/desinstalar_mac.command
+          ARGS=""
+          if [[ "${{ inputs.include_whisper_model }}" == "false" ]]; then
+            ARGS="--skip-model"
+          fi
+          ./macos/build_macos_package.sh $ARGS
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Transcriptor-macOS-arm64
+          path: dist/Transcriptor-macOS-arm64.zip
+          retention-days: 14
+
+      - name: Attach package to GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Transcriptor-macOS-arm64.zip
