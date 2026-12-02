@@ -14,10 +14,12 @@ class TestAudioRecorderFactory(unittest.TestCase):
         self.assertIsInstance(rec, AudioRecorderPort)
         self.assertIsInstance(rec, WASAPIAudioRecorder)
 
-    def test_darwin_raises_not_implemented_before_t3(self):
-        with self.assertRaises(NotImplementedError) as ctx:
-            create_audio_recorder("darwin")
-        self.assertIn("MacOSAudioRecorder", str(ctx.exception))
+    def test_darwin_returns_macos_recorder(self):
+        from src.infrastructure.audio.macos_recorder import MacOSAudioRecorder
+
+        rec = create_audio_recorder("darwin")
+        self.assertIsInstance(rec, AudioRecorderPort)
+        self.assertIsInstance(rec, MacOSAudioRecorder)
 
     def test_unsupported_platform_raises_not_implemented(self):
         with self.assertRaises(NotImplementedError) as ctx:
