@@ -1,3 +1,4 @@
+import sys
 import unittest
 from fastapi.testclient import TestClient
 
@@ -26,10 +27,16 @@ class TestAudioRecorderFactory(unittest.TestCase):
             create_audio_recorder("linux")
         self.assertIn("linux", str(ctx.exception))
 
-    def test_app_boots_with_wasapi_on_windows(self):
+    def test_app_boots_with_platform_recorder(self):
+        from src.infrastructure.audio.macos_recorder import MacOSAudioRecorder
         from src.presentation.app import app, recorder
 
-        self.assertIsInstance(recorder, WASAPIAudioRecorder)
+        if sys.platform == "win32":
+            self.assertIsInstance(recorder, WASAPIAudioRecorder)
+        elif sys.platform == "darwin":
+            self.assertIsInstance(recorder, MacOSAudioRecorder)
+        else:
+            self.assertIsInstance(recorder, AudioRecorderPort)
 
         client = TestClient(app)
         res_levels = client.get("/api/audio/levels")
