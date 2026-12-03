@@ -17,6 +17,7 @@ stt:
   compute_type: "int8"           # Cuantización a 8 bits: ultra ligera y rápida
   beam_size: 5                   # 5 = Búsqueda por haz de alta precisión (vs 1 greedy)
   vad_filter: true               # Silero VAD para filtrar ruidos y silencios
+  vad_turn_isolation: true       # true = transcribe cada turno VAD con su offset real (evita desfases); false = rollback al modo clásico
   default_language: "es"         # "es" para español, "en" para inglés, o null para autodetectar
 
 llm:
