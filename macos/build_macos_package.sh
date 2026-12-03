@@ -143,6 +143,9 @@ fi
 echo "[7/7] Aplicando firma ad-hoc, scripts de instalación y creando ZIP portable..."
 cp "${REPO_ROOT}/macos/instalar_mac.command" "${STAGE_DIR}/instalar_mac.command"
 cp "${REPO_ROOT}/macos/desinstalar_mac.command" "${STAGE_DIR}/desinstalar_mac.command"
+if [[ -f "${REPO_ROOT}/macos/GUIA_PRUEBAS_MAC.md" ]]; then
+  cp "${REPO_ROOT}/macos/GUIA_PRUEBAS_MAC.md" "${STAGE_DIR}/GUIA_PRUEBAS_MAC.md"
+fi
 chmod +x "${STAGE_DIR}/instalar_mac.command" "${STAGE_DIR}/desinstalar_mac.command"
 
 codesign --force --deep --sign - "$APP_BUNDLE" || true
