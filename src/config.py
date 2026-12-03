@@ -30,6 +30,7 @@ class AppConfig:
         self.stt_compute_type = stt_cfg.get("compute_type", "int8")
         self.stt_beam_size = stt_cfg.get("beam_size", 5)
         self.stt_vad_filter = stt_cfg.get("vad_filter", True)
+        self.stt_vad_turn_isolation = stt_cfg.get("vad_turn_isolation", True)
         self.stt_default_language = stt_cfg.get("default_language", "es")
 
         # LLM
