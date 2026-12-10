@@ -256,6 +256,41 @@ class TestMinutesDecoupledAPI(unittest.TestCase):
             self.assertEqual(r_synth.status_code, 200)
             self.assertEqual(r_synth.json()["status"], "completed")
 
+    def test_frontend_static_assets_and_privacy_contract(self):
+        """Verifica que la UI estática exponga los controles N2 y que nano_minutes.js no realice llamadas de red."""
+        client = TestClient(app_module.app)
+
+        r_html = client.get("/")
+        r_nano = client.get("/nano_minutes.js")
+        r_app = client.get("/app.js")
+        r_css = client.get("/styles.css")
+
+        self.assertEqual(r_html.status_code, 200)
+        self.assertEqual(r_nano.status_code, 200)
+        self.assertEqual(r_app.status_code, 200)
+        self.assertEqual(r_css.status_code, 200)
+
+        html = r_html.text
+        nano_pos = html.find('<script src="nano_minutes.js"></script>')
+        app_pos = html.find('<script src="app.js"></script>')
+        self.assertNotEqual(nano_pos, -1)
+        self.assertNotEqual(app_pos, -1)
+        self.assertLess(nano_pos, app_pos)
+
+        for required_id in (
+            'id="select-ai-engine"',
+            'id="select-minutes-template"',
+            'id="btn-generate-minutes"',
+            'id="modal-custom-template"',
+        ):
+            self.assertIn(required_id, html)
+
+        nano_js = r_nano.text.lower()
+        self.assertNotIn("http://", nano_js)
+        self.assertNotIn("https://", nano_js)
+        self.assertNotIn("fetch(", nano_js)
+        self.assertNotIn("xmlhttprequest", nano_js)
+
 
 if __name__ == "__main__":
     unittest.main()

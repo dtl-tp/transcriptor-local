@@ -135,7 +135,7 @@
             </div>
           </div>
           <div class="header-actions">
-            <button id="btn-process-meeting" class="btn btn-primary" style="display:none;">🚀 Transcribir y Generar Acta</button>
+            <button id="btn-process-meeting" class="btn btn-primary" style="display:none;">📝 Transcribir Audio</button>
             <button id="btn-cancel-processing" class="btn btn-danger" style="display:none;">🛑 Cancelar</button>
             <button id="btn-copy-minutes" class="btn btn-secondary">📋 Copiar Acta</button>
             <a id="btn-download-minutes" class="btn btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Descargar acta en formato Markdown (.md)" download>
@@ -162,20 +162,28 @@
           </div>
         </div>
 
-        <!-- Banner de Audio Grabado listo para procesar bajo demanda -->
+        <!-- Banner de Audio Grabado listo para transcribir bajo demanda -->
         <div id="detail-ready-banner" class="ready-banner" style="display:none;background:rgba(2,132,199,0.12);border:1px solid rgba(2,132,199,0.35);border-radius:8px;padding:14px 18px;margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div>
               <strong style="color:#38bdf8;font-size:14px;display:flex;align-items:center;gap:8px;">
-                🎙️ Grabación guardada y lista para procesar
+                🎙️ Grabación guardada y lista para transcribir
               </strong>
               <p style="font-size:12px;color:var(--text-muted);margin-top:4px;margin-bottom:0;">
-                El audio está listo para escuchar. Haz clic en "Transcribir y Generar Acta" cuando desees que la IA procese la conversación.
+                El audio está listo para escuchar. Haz clic en "Transcribir Audio" para obtener la transcripción con oradores; después podrás generar el acta con IA local.
               </p>
             </div>
             <button id="btn-banner-process" class="btn btn-primary" style="font-size:13px;white-space:nowrap;margin-left:16px;">
-              🚀 Procesar Ahora
+              📝 Transcribir Ahora
             </button>
+          </div>
+        </div>
+
+        <!-- Banner de Transcripción lista (Paso 2 bajo demanda) -->
+        <div id="detail-transcribed-banner" class="transcribed-banner" style="display:none;">
+          <div>
+            <strong>📝 Transcripción lista — Paso 2: Generar Acta</strong>
+            <p>El audio ya está transcrito. Selecciona abajo el motor de IA local y la plantilla para generar el acta cuando desees.</p>
           </div>
         </div>
 
@@ -221,6 +229,44 @@
 
         <!-- Tab 1: Acta de Reunión -->
         <div id="tab-minutes" class="tab-pane active">
+          <!-- Panel de Generación / Regeneración de Acta (Paso 2) -->
+          <div id="minutes-generator-panel" class="minutes-generator-card" style="display:none;">
+            <div class="minutes-controls-row">
+              <div class="control-field">
+                <label for="select-ai-engine">Motor de IA</label>
+                <select id="select-ai-engine" class="device-select">
+                  <option value="chrome-nano">✨ Chrome Gemini Nano (Local)</option>
+                  <option value="ollama">🦙 Ollama (Local)</option>
+                  <option value="fallback">⚡ Respaldo Extractivo (Sin IA)</option>
+                </select>
+              </div>
+              <div class="control-field">
+                <label for="select-minutes-template">Tipo de Acta</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <select id="select-minutes-template" class="device-select" style="flex:1;"></select>
+                  <button id="btn-edit-custom-template" class="btn btn-secondary" type="button" title="Editar plantilla personalizada">✏️ Personalizar</button>
+                </div>
+              </div>
+              <div class="control-field control-field-actions">
+                <button id="btn-generate-minutes" class="btn btn-primary" type="button">✨ Generar Acta</button>
+                <button id="btn-cancel-nano" class="btn btn-danger" type="button" style="display:none;">🛑 Cancelar</button>
+              </div>
+            </div>
+            <div class="minutes-meta-row">
+              <span id="nano-capability-badge" class="nano-badge warn">Comprobando Chrome Gemini Nano...</span>
+              <span id="template-description-hint" class="template-hint"></span>
+            </div>
+            <div id="nano-progress-box" class="nano-progress-box" style="display:none;">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <div class="spinner-icon"></div>
+                <span id="nano-progress-text" style="font-size:12px;color:var(--text-main);">Iniciando generación local...</span>
+              </div>
+              <div class="nano-progress-bar">
+                <div id="nano-progress-fill" class="nano-progress-fill" style="width:0%;"></div>
+              </div>
+            </div>
+          </div>
+
           <div id="detail-minutes" class="markdown-body">
             <!-- Renderizado del acta -->
           </div>
@@ -231,6 +277,7 @@
           <div class="transcript-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
             <p class="transcript-info" style="margin:0;font-size:13px;color:var(--text-muted);">Documento íntegro con oradores identificados palabra por palabra:</p>
             <div style="display:flex;align-items:center;gap:8px;">
+              <button id="btn-retranscribe" class="btn btn-sm btn-secondary" style="display:none;" title="Volver a ejecutar Whisper sobre el audio guardado">🔄 Re-transcribir</button>
               <button id="btn-copy-transcript" class="btn btn-sm btn-secondary">📋 Copiar Transcripción</button>
               <a id="btn-download-transcript" class="btn btn-sm btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Descargar la transcripción completa en formato Markdown (.md)" download>
                 ⬇️ Descargar Transcripción (.md)
@@ -341,6 +388,29 @@
     </div>
   </div>
 
+  <!-- Modal Plantilla Personalizada -->
+  <div id="modal-custom-template" class="modal">
+    <div class="modal-content" style="width:560px;max-width:92vw;">
+      <h3>✏️ Personalizar Plantilla de Acta</h3>
+      <div class="form-group">
+        <label for="custom-tpl-name">Nombre de la plantilla:</label>
+        <input type="text" id="custom-tpl-name" placeholder="Ej: Comité de Dirección">
+      </div>
+      <div class="form-group">
+        <label for="custom-tpl-instructions">Instrucciones y secciones Markdown:</label>
+        <textarea id="custom-tpl-instructions" class="custom-template-textarea" rows="8" placeholder="Estructura obligatoria en Markdown:&#10;  ## Resumen&#10;  ## Acuerdos&#10;  ## Tareas"></textarea>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+        💾 Se guarda en <code>data/minutes_templates.json</code> y se conserva al actualizar Transcriptor.
+      </p>
+      <div class="modal-actions">
+        <button id="btn-cancel-custom-tpl" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="btn-save-custom-tpl" class="btn btn-primary" type="button">💾 Guardar Plantilla</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="nano_minutes.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

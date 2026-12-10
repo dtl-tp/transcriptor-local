@@ -7,6 +7,10 @@ let metersInterval = null;
 let autosaveTimeout = null;
 let queuePollInterval = null;
 let activeProcessingPoll = null;
+let templatesCache = [];
+let nanoCapabilities = null;
+let activeNanoGeneration = null; // { meetingId, controller }
+let currentMeetingData = null;
 
 // DOM Elements
 const viewEmpty = document.getElementById('view-empty');
@@ -46,6 +50,7 @@ const detailType = document.getElementById('detail-type');
 const detailDuration = document.getElementById('detail-duration');
 const detailStatusBadge = document.getElementById('detail-status-badge');
 const detailReadyBanner = document.getElementById('detail-ready-banner');
+const detailTranscribedBanner = document.getElementById('detail-transcribed-banner');
 const btnBannerProcess = document.getElementById('btn-banner-process');
 const detailProcessingBanner = document.getElementById('detail-processing-banner');
 const processingBannerTitle = document.getElementById('processing-banner-title');
@@ -53,6 +58,18 @@ const processingBannerDesc = document.getElementById('processing-banner-desc');
 const btnBannerCancel = document.getElementById('btn-banner-cancel');
 const btnProcessMeeting = document.getElementById('btn-process-meeting');
 const btnCancelProcessing = document.getElementById('btn-cancel-processing');
+const minutesGeneratorPanel = document.getElementById('minutes-generator-panel');
+const selectAiEngine = document.getElementById('select-ai-engine');
+const selectMinutesTemplate = document.getElementById('select-minutes-template');
+const btnEditCustomTemplate = document.getElementById('btn-edit-custom-template');
+const btnGenerateMinutes = document.getElementById('btn-generate-minutes');
+const btnCancelNano = document.getElementById('btn-cancel-nano');
+const nanoCapabilityBadge = document.getElementById('nano-capability-badge');
+const templateDescriptionHint = document.getElementById('template-description-hint');
+const nanoProgressBox = document.getElementById('nano-progress-box');
+const nanoProgressText = document.getElementById('nano-progress-text');
+const nanoProgressFill = document.getElementById('nano-progress-fill');
+const btnRetranscribe = document.getElementById('btn-retranscribe');
 const detailMinutes = document.getElementById('detail-minutes');
 const detailTranscript = document.getElementById('detail-transcript');
 const detailScratchpad = document.getElementById('detail-scratchpad');
@@ -86,12 +103,20 @@ const btnCopyLogs = document.getElementById('btn-copy-logs');
 const btnRefreshLogs = document.getElementById('btn-refresh-logs');
 const logsContainer = document.getElementById('logs-container');
 
+// Custom Template modal elements
+const modalCustomTemplate = document.getElementById('modal-custom-template');
+const customTplNameInput = document.getElementById('custom-tpl-name');
+const customTplInstructionsInput = document.getElementById('custom-tpl-instructions');
+const btnCancelCustomTpl = document.getElementById('btn-cancel-custom-tpl');
+const btnSaveCustomTpl = document.getElementById('btn-save-custom-tpl');
+
 // Shutdown
 const btnShutdown = document.getElementById('btn-shutdown');
 
 // Init
 document.addEventListener('DOMContentLoaded', async () => {
   setupEventListeners();
+  await initMinutesControls();
   await checkActiveMeeting();
   await loadMeetings();
   await updateStorageSummary();
@@ -144,6 +169,37 @@ function setupEventListeners() {
   }
   if (btnBannerCancel) {
     btnBannerCancel.addEventListener('click', () => triggerMeetingCancellation());
+  }
+  if (btnRetranscribe) {
+    btnRetranscribe.addEventListener('click', () => triggerMeetingProcessing());
+  }
+
+  // Controles de Generación de Acta (Paso 2) y Plantillas
+  if (selectAiEngine) {
+    selectAiEngine.addEventListener('change', () => {
+      localStorage.setItem('transcriptor_ai_engine', selectAiEngine.value);
+    });
+  }
+  if (selectMinutesTemplate) {
+    selectMinutesTemplate.addEventListener('change', () => {
+      localStorage.setItem('transcriptor_minutes_template', selectMinutesTemplate.value);
+      updateTemplateHint();
+    });
+  }
+  if (btnEditCustomTemplate) {
+    btnEditCustomTemplate.addEventListener('click', openCustomTemplateModal);
+  }
+  if (btnGenerateMinutes) {
+    btnGenerateMinutes.addEventListener('click', handleGenerateMinutes);
+  }
+  if (btnCancelNano) {
+    btnCancelNano.addEventListener('click', cancelNanoGeneration);
+  }
+  if (btnCancelCustomTpl && modalCustomTemplate) {
+    btnCancelCustomTpl.addEventListener('click', () => modalCustomTemplate.classList.remove('active'));
+  }
+  if (btnSaveCustomTpl) {
+    btnSaveCustomTpl.addEventListener('click', saveCustomTemplateFromModal);
   }
 
   // Autosave Scratchpad mientras se escribe
@@ -464,6 +520,8 @@ function getStatusBadgeHtml(status) {
       return '<span class="badge-status badge-recorded">🎙️ Grabada</span>';
     case 'transcribing':
       return '<span class="badge-status badge-transcribing">⚙️ Transcribiendo</span>';
+    case 'transcribed':
+      return '<span class="badge-status badge-transcribed">📝 Transcrita</span>';
     case 'synthesizing':
       return '<span class="badge-status badge-synthesizing">✨ Creando acta</span>';
     case 'completed':
@@ -619,10 +677,13 @@ function startProcessingPoll(meetingId) {
       await loadMeetings(searchInput.value.trim());
 
       // Si el procesamiento finalizó, se canceló o falló
-      if (['completed', 'error', 'recorded'].includes(m.status)) {
+      if (['transcribed', 'completed', 'error', 'recorded'].includes(m.status)) {
         stopProcessingPoll();
 
-        if (m.status === 'completed') {
+        if (m.status === 'transcribed') {
+          showNotificationToast('✅ ¡Transcripción Lista!', `Ya puedes generar el acta de "${m.title}" con el motor y plantilla que prefieras.`);
+          playNotificationSound();
+        } else if (m.status === 'completed') {
           showNotificationToast('✅ ¡Acta y Transcripción Listas!', `"${m.title}" se procesó exitosamente con IA.`);
           playNotificationSound();
         } else if (m.status === 'error') {
@@ -747,12 +808,15 @@ async function triggerMeetingProcessing(meetingId) {
     await loadMeetings();
     await openMeetingDetail(targetId, false);
   } catch (err) {
-    alert(`Error al iniciar procesamiento: ${err.message}`);
+    alert(`Error al iniciar transcripción: ${err.message}`);
   } finally {
-    if (btnProcessMeeting) btnProcessMeeting.disabled = false;
+    if (btnProcessMeeting) {
+      btnProcessMeeting.disabled = false;
+      btnProcessMeeting.innerText = '📝 Transcribir Audio';
+    }
     if (btnBannerProcess) {
       btnBannerProcess.disabled = false;
-      btnBannerProcess.innerText = '🚀 Procesar Ahora';
+      btnBannerProcess.innerText = '📝 Transcribir Ahora';
     }
   }
 }
@@ -775,7 +839,7 @@ async function triggerMeetingCancellation(meetingId) {
     if (!res.ok) throw new Error(await res.text());
 
     stopProcessingPoll();
-    showNotificationToast('🛑 Procesamiento Cancelado', 'Se liberó la CPU y la reunión volvió al estado Grabada.');
+    showNotificationToast('🛑 Procesamiento Cancelado', 'Se liberó la CPU y la reunión volvió al estado anterior.');
 
     await loadMeetings();
     await openMeetingDetail(targetId, false);
@@ -808,6 +872,7 @@ async function openMeetingDetail(meetingId, updateActiveSelection = true) {
     if (updateActiveSelection) {
       currentMeetingId = meetingId;
     }
+    currentMeetingData = m;
 
     detailTitle.innerText = m.title;
     detailDate.innerText = m.started_at;
@@ -818,15 +883,24 @@ async function openMeetingDetail(meetingId, updateActiveSelection = true) {
     detailStatusBadge.dataset.status = m.status;
     detailStatusBadge.innerHTML = getStatusBadgeHtml(m.status);
 
-    // Gestión de Banners y Botones bajo demanda
+    // Gestión de Banners y Botones bajo demanda (Paso 1 y Paso 2)
     const isRecorded = ['recorded', 'queued'].includes(m.status);
+    const isTranscribed = m.status === 'transcribed';
     const isProcessing = ['transcribing', 'synthesizing'].includes(m.status);
     const isCompleted = m.status === 'completed';
     const isError = m.status === 'error';
+    const hasSegments = Array.isArray(m.segments) && m.segments.length > 0;
+    const isNanoBusyForThis = Boolean(activeNanoGeneration && activeNanoGeneration.meetingId === m.id);
+    const canGenerateMinutes = !isProcessing && !isRecorded && (isTranscribed || isCompleted || hasSegments);
 
-    // Banner de Grabada (Lista para procesar cuando el usuario decida)
+    // Banner de Grabada (Lista para transcribir en Paso 1)
     if (detailReadyBanner) {
       detailReadyBanner.style.display = isRecorded ? 'block' : 'none';
+    }
+
+    // Banner de Transcripción lista (Paso 2 bajo demanda)
+    if (detailTranscribedBanner) {
+      detailTranscribedBanner.style.display = (isTranscribed && !isNanoBusyForThis) ? 'block' : 'none';
     }
 
     // Banner de Procesando activamente con opción de cancelar
@@ -841,17 +915,14 @@ async function openMeetingDetail(meetingId, updateActiveSelection = true) {
       }
     }
 
-    // Botones de cabecera: Procesar vs Cancelar
+    // Botones de cabecera: Paso 1 (Transcribir) vs Cancelar
     if (btnProcessMeeting) {
       if (isRecorded) {
         btnProcessMeeting.style.display = 'inline-block';
-        btnProcessMeeting.innerText = '🚀 Transcribir y Generar Acta';
-      } else if (isCompleted) {
-        btnProcessMeeting.style.display = 'inline-block';
-        btnProcessMeeting.innerText = '🔄 Regenerar Acta';
+        btnProcessMeeting.innerText = '📝 Transcribir Audio';
       } else if (isError) {
         btnProcessMeeting.style.display = 'inline-block';
-        btnProcessMeeting.innerText = '🔄 Reintentar Procesamiento';
+        btnProcessMeeting.innerText = '🔄 Reintentar Transcripción';
       } else {
         btnProcessMeeting.style.display = 'none';
       }
@@ -860,6 +931,26 @@ async function openMeetingDetail(meetingId, updateActiveSelection = true) {
     if (btnCancelProcessing) {
       btnCancelProcessing.style.display = isProcessing ? 'inline-block' : 'none';
       btnCancelProcessing.innerText = '🛑 Cancelar';
+    }
+
+    // Botón secundario de re-transcripción en la pestaña de transcripción
+    if (btnRetranscribe) {
+      btnRetranscribe.style.display = (m.has_audio && (isTranscribed || isCompleted) && !isProcessing) ? 'inline-block' : 'none';
+    }
+
+    // Panel de Generación / Regeneración de Acta (Paso 2)
+    if (minutesGeneratorPanel) {
+      minutesGeneratorPanel.style.display = (canGenerateMinutes || isNanoBusyForThis) ? 'block' : 'none';
+    }
+    if (btnGenerateMinutes) {
+      btnGenerateMinutes.disabled = isNanoBusyForThis;
+      btnGenerateMinutes.innerText = m.minutes_markdown ? '🔄 Regenerar Acta' : '✨ Generar Acta';
+    }
+    if (btnCancelNano) {
+      btnCancelNano.style.display = isNanoBusyForThis ? 'inline-block' : 'none';
+    }
+    if (nanoProgressBox) {
+      nanoProgressBox.style.display = isNanoBusyForThis ? 'block' : 'none';
     }
 
     // 1. Renderizar Acta de Resumen
@@ -871,10 +962,13 @@ async function openMeetingDetail(meetingId, updateActiveSelection = true) {
         btnDownloadMinutes.style.display = 'inline-flex';
       }
     } else if (isProcessing) {
-      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">El acta estructurada se está generando en segundo plano...</p>';
+      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">Procesando reunión en segundo plano...</p>';
       if (btnDownloadMinutes) btnDownloadMinutes.style.display = 'none';
     } else if (isRecorded) {
-      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Grabación guardada. Haz clic en "Transcribir y Generar Acta" para crear el resumen con IA cuando desees).</p>';
+      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Grabación guardada. Haz clic en "Transcribir Audio" para obtener la transcripción primero.)</p>';
+      if (btnDownloadMinutes) btnDownloadMinutes.style.display = 'none';
+    } else if (isTranscribed) {
+      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Transcripción lista. Selecciona un motor de IA y plantilla arriba y haz clic en "Generar Acta".)</p>';
       if (btnDownloadMinutes) btnDownloadMinutes.style.display = 'none';
     } else {
       detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Sin acta disponible para esta sesión)</p>';
@@ -1010,9 +1104,289 @@ async function fetchLogs() {
   }
 }
 
-// Markdown parser básico
+// Inicialización de Controles de IA Local (Chrome Gemini Nano) y Plantillas
+async function initMinutesControls() {
+  try {
+    const res = await fetch('/api/templates');
+    if (res.ok) {
+      const data = await res.json();
+      templatesCache = Array.isArray(data.templates) ? data.templates : [];
+      populateTemplatesSelect();
+    }
+  } catch (err) {
+    console.warn('No se pudieron cargar las plantillas de acta:', err);
+  }
+
+  try {
+    if (window.NanoMinutesEngine) {
+      nanoCapabilities = await window.NanoMinutesEngine.detectCapabilities();
+    }
+  } catch (err) {
+    console.warn('Error detectando Chrome Gemini Nano:', err);
+  }
+
+  updateNanoCapabilityBadge();
+
+  if (selectAiEngine) {
+    const savedEngine = localStorage.getItem('transcriptor_ai_engine');
+    const validEngines = ['chrome-nano', 'ollama', 'fallback'];
+    const canUseNano = Boolean(nanoCapabilities && nanoCapabilities.canUseNano);
+    if (savedEngine && validEngines.includes(savedEngine) && (savedEngine !== 'chrome-nano' || canUseNano)) {
+      selectAiEngine.value = savedEngine;
+    } else {
+      selectAiEngine.value = canUseNano ? 'chrome-nano' : 'fallback';
+    }
+  }
+}
+
+function populateTemplatesSelect(selectedId = null) {
+  if (!selectMinutesTemplate) return;
+  selectMinutesTemplate.innerHTML = '';
+
+  templatesCache.forEach((tpl) => {
+    const opt = document.createElement('option');
+    opt.value = tpl.id;
+    opt.textContent = tpl.is_custom ? `✏️ ${tpl.name}` : tpl.name;
+    selectMinutesTemplate.appendChild(opt);
+  });
+
+  const preferred = selectedId || localStorage.getItem('transcriptor_minutes_template') || 'standard';
+  if (templatesCache.some((t) => t.id === preferred)) {
+    selectMinutesTemplate.value = preferred;
+  } else if (templatesCache.length > 0) {
+    selectMinutesTemplate.value = templatesCache[0].id;
+  }
+  updateTemplateHint();
+}
+
+function updateTemplateHint() {
+  if (!templateDescriptionHint || !selectMinutesTemplate) return;
+  const tpl = templatesCache.find((t) => t.id === selectMinutesTemplate.value);
+  templateDescriptionHint.innerText = tpl ? tpl.description : '';
+}
+
+function updateNanoCapabilityBadge() {
+  if (!nanoCapabilityBadge) return;
+  if (nanoCapabilities && nanoCapabilities.readyImmediately) {
+    nanoCapabilityBadge.className = 'nano-badge ready';
+    nanoCapabilityBadge.innerText = '✅ Chrome Gemini Nano listo (100% local)';
+  } else if (nanoCapabilities && nanoCapabilities.canUseNano) {
+    nanoCapabilityBadge.className = 'nano-badge warn';
+    nanoCapabilityBadge.innerText = '⏳ Chrome Gemini Nano descargable (se preparará al generar)';
+  } else {
+    nanoCapabilityBadge.className = 'nano-badge warn';
+    nanoCapabilityBadge.innerText = '⚠️ Chrome Gemini Nano no detectado (usa Ollama o Respaldo Extractivo)';
+  }
+}
+
+function updateNanoProgressUi(percent, message) {
+  if (nanoProgressBox) nanoProgressBox.style.display = 'block';
+  if (nanoProgressText) nanoProgressText.innerText = message || 'Procesando...';
+  if (nanoProgressFill) {
+    const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+    nanoProgressFill.style.width = `${pct}%`;
+  }
+}
+
+function cancelNanoGeneration() {
+  if (activeNanoGeneration && activeNanoGeneration.controller) {
+    activeNanoGeneration.controller.abort();
+  }
+}
+
+async function handleGenerateMinutes() {
+  const targetId = currentMeetingId;
+  if (!targetId) return;
+
+  const engine = selectAiEngine ? selectAiEngine.value : 'chrome-nano';
+  const templateId = selectMinutesTemplate ? selectMinutesTemplate.value : 'standard';
+
+  localStorage.setItem('transcriptor_ai_engine', engine);
+  localStorage.setItem('transcriptor_minutes_template', templateId);
+
+  let meetingData = currentMeetingData && currentMeetingData.id === targetId ? currentMeetingData : null;
+  try {
+    const freshRes = await fetch(`/api/meetings/${targetId}`);
+    if (!freshRes.ok) throw new Error('No se pudo obtener la reunión actualizada.');
+    meetingData = await freshRes.json();
+    currentMeetingData = meetingData;
+  } catch (err) {
+    alert(`Error cargando datos de la reunión: ${err.message}`);
+    return;
+  }
+
+  const templateObj = templatesCache.find((t) => t.id === templateId) || null;
+
+  if (engine === 'chrome-nano') {
+    if (!window.NanoMinutesEngine) {
+      alert('El módulo de Chrome Gemini Nano no se cargó correctamente.');
+      return;
+    }
+    const controller = new AbortController();
+    activeNanoGeneration = { meetingId: targetId, controller };
+
+    if (detailTranscribedBanner) detailTranscribedBanner.style.display = 'none';
+    if (btnGenerateMinutes) {
+      btnGenerateMinutes.disabled = true;
+      btnGenerateMinutes.innerText = '✨ Generando...';
+    }
+    if (btnCancelNano) btnCancelNano.style.display = 'inline-block';
+    updateNanoProgressUi(10, 'Inicializando Chrome Gemini Nano en tu equipo...');
+
+    try {
+      const result = await window.NanoMinutesEngine.generateMinutes({
+        title: meetingData.title,
+        scratchpadNotes: meetingData.scratchpad_notes || '',
+        transcriptText: meetingData.full_transcript || '',
+        template: templateObj,
+        signal: controller.signal,
+        onProgress: (info) => {
+          updateNanoProgressUi(info.percent, info.message);
+        },
+      });
+
+      updateNanoProgressUi(98, 'Guardando acta localmente...');
+      const saveRes = await fetch(`/api/meetings/${targetId}/minutes`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          raw_markdown: result.markdown,
+          engine: result.mode,
+          template_id: templateId,
+        }),
+      });
+      if (!saveRes.ok) throw new Error(await saveRes.text());
+
+      activeNanoGeneration = null;
+      await loadMeetings(searchInput.value.trim());
+      if (currentMeetingId === targetId) {
+        await openMeetingDetail(targetId, false);
+      }
+      playNotificationSound();
+      showNotificationToast('✅ ¡Acta generada en local!', `"${meetingData.title}" lista con Chrome Gemini Nano.`);
+    } catch (err) {
+      activeNanoGeneration = null;
+      if (err && err.name === 'AbortError') {
+        showNotificationToast('🛑 Generación cancelada', 'Se detuvo la creación del acta en Chrome.');
+      } else {
+        alert(
+          `No se pudo generar el acta con Chrome Gemini Nano:\n${err.message}\n\nPuedes seleccionar "Ollama (Local)" o "Respaldo Extractivo (Sin IA)" e intentarlo de nuevo.`
+        );
+      }
+      await loadMeetings(searchInput.value.trim());
+      if (currentMeetingId === targetId) {
+        await openMeetingDetail(targetId, false);
+      }
+    } finally {
+      activeNanoGeneration = null;
+      if (nanoProgressBox) nanoProgressBox.style.display = 'none';
+      if (btnCancelNano) btnCancelNano.style.display = 'none';
+      if (btnGenerateMinutes) {
+        btnGenerateMinutes.disabled = false;
+        btnGenerateMinutes.innerText = currentMeetingData && currentMeetingData.minutes_markdown ? '🔄 Regenerar Acta' : '✨ Generar Acta';
+      }
+    }
+    return;
+  }
+
+  // Motores en backend: Ollama o Respaldo Extractivo
+  if (btnGenerateMinutes) {
+    btnGenerateMinutes.disabled = true;
+    btnGenerateMinutes.innerText = '✨ Generando...';
+  }
+  updateNanoProgressUi(
+    45,
+    engine === 'ollama' ? 'Sintetizando acta en local con Ollama...' : 'Generando acta estructurada con respaldo extractivo...'
+  );
+
+  try {
+    const synthRes = await fetch(`/api/meetings/${targetId}/synthesize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ engine, template_id: templateId }),
+    });
+    if (!synthRes.ok) throw new Error(await synthRes.text());
+
+    await loadMeetings(searchInput.value.trim());
+    if (currentMeetingId === targetId) {
+      await openMeetingDetail(targetId, false);
+    }
+    playNotificationSound();
+    showNotificationToast('✅ ¡Acta generada!', `"${meetingData.title}" lista.`);
+  } catch (err) {
+    alert(`Error generando acta en backend: ${err.message}`);
+  } finally {
+    if (nanoProgressBox) nanoProgressBox.style.display = 'none';
+    if (btnGenerateMinutes) {
+      btnGenerateMinutes.disabled = false;
+      btnGenerateMinutes.innerText = currentMeetingData && currentMeetingData.minutes_markdown ? '🔄 Regenerar Acta' : '✨ Generar Acta';
+    }
+  }
+}
+
+function openCustomTemplateModal() {
+  if (!modalCustomTemplate) return;
+  const customTpl = templatesCache.find((t) => t.id === 'custom');
+  if (customTplNameInput) {
+    customTplNameInput.value = customTpl ? customTpl.name : 'Personalizada';
+  }
+  if (customTplInstructionsInput) {
+    customTplInstructionsInput.value = customTpl ? customTpl.instructions : '';
+  }
+  modalCustomTemplate.classList.add('active');
+}
+
+async function saveCustomTemplateFromModal() {
+  const name = customTplNameInput ? customTplNameInput.value.trim() : 'Personalizada';
+  const instructions = customTplInstructionsInput ? customTplInstructionsInput.value.trim() : '';
+  if (!instructions) {
+    alert('Las instrucciones de la plantilla no pueden estar vacías.');
+    return;
+  }
+
+  if (btnSaveCustomTpl) {
+    btnSaveCustomTpl.disabled = true;
+    btnSaveCustomTpl.innerText = 'Guardando...';
+  }
+
+  try {
+    const res = await fetch('/api/templates/custom', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name || 'Personalizada', instructions }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    const updatedTpl = data.template;
+
+    const idx = templatesCache.findIndex((t) => t.id === 'custom');
+    if (idx >= 0) {
+      templatesCache[idx] = updatedTpl;
+    } else {
+      templatesCache.push(updatedTpl);
+    }
+    localStorage.setItem('transcriptor_minutes_template', 'custom');
+    populateTemplatesSelect('custom');
+    modalCustomTemplate.classList.remove('active');
+    showNotificationToast('✅ Plantilla guardada', 'Tu plantilla personalizada quedó guardada en local.');
+  } catch (err) {
+    alert(`Error guardando plantilla personalizada: ${err.message}`);
+  } finally {
+    if (btnSaveCustomTpl) {
+      btnSaveCustomTpl.disabled = false;
+      btnSaveCustomTpl.innerText = '💾 Guardar Plantilla';
+    }
+  }
+}
+
+// Markdown parser básico (con escape HTML previo para evitar XSS o pérdida de marcadores <...>)
 function renderMarkdown(md) {
-  let html = md
+  const escaped = String(md || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  let html = escaped
     .replace(/^### (.*$)/gim, '<h3>$1</h3>')
     .replace(/^## (.*$)/gim, '<h2>$1</h2>')
     .replace(/^# (.*$)/gim, '<h1>$1</h1>')
