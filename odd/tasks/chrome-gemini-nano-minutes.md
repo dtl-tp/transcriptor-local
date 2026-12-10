@@ -14,7 +14,7 @@
 ## Tasks
 - [x] `N0` | S1-S7 | inline | 0541468 | Crear rama `feat/chrome-gemini-nano-minutes` desde `main`, bitácora ODD y espejo en Engram (`Orchestrator`: Neon Medium + Hydrogen Medium)
 - [x] `N1` | S1, S3-S6 | inline | 0943dbd | Desacoplamiento backend (`MeetingStatus.TRANSCRIBED`), dominio y persistencia de 6 plantillas de acta y endpoints REST + pruebas unitarias (`Orchestrator`: Neon Medium + Hydrogen Medium)
-- [ ] `N2` | S1-S5 | inline | pending | Motor frontend Chrome Gemini Nano (`LanguageModel` en español + Map-Reduce + fallback `Summarizer`) y controles UI para flujo en 2 pasos, selector de motor y 6 plantillas (`Orchestrator` Alta Precisión: Neon High + Hydrogen High)
+- [x] `N2` | S1-S5 | inline | fd40669 | Motor frontend Chrome Gemini Nano (`LanguageModel` en español + Map-Reduce + fallback `Summarizer`) y controles UI para flujo en 2 pasos, selector de motor y 6 plantillas (`Orchestrator` Alta Precisión: Neon High + Hydrogen High)
 - [ ] `N3` | S1-S6 | inline | pending | Verificación integral y prueba real en Chrome (`Orchestrator` / `Gemini 4 Carbon Low` o `Hydrogen Medium`)
 - [ ] `N4` | S6 | inline | pending | Empaquetado y merge a `main` solo tras confirmación explícita del usuario (`Gemini 4 Carbon Low` o `Hydrogen Medium`)
 
