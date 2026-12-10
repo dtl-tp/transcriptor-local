@@ -36,10 +36,12 @@ class STTEnginePort(ABC):
 class LLMEnginePort(ABC):
     @abstractmethod
     def synthesize_minutes(
-        self, 
-        scratchpad_notes: str, 
+        self,
+        scratchpad_notes: str,
         transcript_text: str,
-        template_name: str = "standard"
+        template_name: str = "standard",
+        custom_instructions: Optional[str] = None,
+        force_fallback: bool = False,
     ) -> MeetingMinutes:
         """Combina las notas manuales con la transcripción íntegra para generar el acta."""
         pass

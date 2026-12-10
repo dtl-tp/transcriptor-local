@@ -7,8 +7,14 @@ from pathlib import Path
 from typing import List, Optional, Tuple, Dict
 import soundfile as sf
 
-from ..domain.models import Meeting, MeetingType, MeetingStatus, TranscriptSegment
+from ..domain.models import Meeting, MeetingMinutes, MeetingType, MeetingStatus, TranscriptSegment
 from ..domain.ports import AudioRecorderPort, STTEnginePort, LLMEnginePort, MeetingRepositoryPort
+from ..domain.minutes_templates import (
+    extract_action_items_from_markdown,
+    get_template_by_id,
+    load_templates,
+    save_custom_template,
+)
 from ..config import config
 
 
@@ -131,6 +137,12 @@ class MeetingService:
 
         return meeting
 
+    def _get_data_dir(self) -> Path:
+        db_path = getattr(self.repo, "db_path", None)
+        if db_path:
+            return Path(db_path).parent
+        return config.db_path.parent
+
     def cancel_processing(self, meeting_id: str) -> Meeting:
         """
         Cancela inmediatamente el procesamiento de una reunión en curso,
@@ -146,16 +158,100 @@ class MeetingService:
                 print(f"[Service] Enviando señal de cancelación para reunión {meeting_id}...")
                 cancel_event.set()
 
-        # Revertir estado a RECORDED para que el usuario pueda reprocesar cuando lo desee
-        meeting.status = MeetingStatus.RECORDED
+        # Revertir estado a TRANSCRIBED si ya hay segmentos o RECORDED en caso contrario
+        meeting.status = MeetingStatus.TRANSCRIBED if meeting.segments else MeetingStatus.RECORDED
         self.repo.save(meeting)
-        print(f"[Service] Procesamiento cancelado para reunión {meeting_id}. Estado: RECORDED.")
+        print(f"[Service] Procesamiento cancelado para reunión {meeting_id}. Estado: {meeting.status.value}.")
         return meeting
+
+    def save_client_minutes(
+        self,
+        meeting_id: str,
+        raw_markdown: str,
+        engine: str = "chrome-nano",
+        template_id: str = "standard",
+    ) -> Meeting:
+        """
+        Guarda el acta generada localmente en el navegador (Chrome Gemini Nano)
+        y marca la reunión como COMPLETED.
+        """
+        meeting = self.repo.get_by_id(meeting_id)
+        if not meeting:
+            raise ValueError(f"Reunión no encontrada: {meeting_id}")
+
+        clean_md = (raw_markdown or "").strip()
+        if not clean_md:
+            raise ValueError("El contenido del acta no puede estar vacío.")
+
+        meeting.minutes = MeetingMinutes(
+            executive_summary=[],
+            key_decisions=[],
+            action_items=extract_action_items_from_markdown(clean_md),
+            topics_discussed=[],
+            raw_markdown=clean_md,
+        )
+        meeting.status = MeetingStatus.COMPLETED
+        self.repo.save(meeting)
+        print(f"[Service] Acta guardada para reunión {meeting_id} (motor={engine}, plantilla={template_id}).")
+        return meeting
+
+    def synthesize_minutes_backend(
+        self,
+        meeting_id: str,
+        engine: str = "ollama",
+        template_id: str = "standard",
+    ) -> Meeting:
+        """
+        Genera o regenera el acta en el backend usando Ollama o el respaldo extractivo determinista.
+        """
+        meeting = self.repo.get_by_id(meeting_id)
+        if not meeting:
+            raise ValueError(f"Reunión no encontrada: {meeting_id}")
+
+        tpl = get_template_by_id(self._get_data_dir(), template_id)
+        meeting.status = MeetingStatus.SYNTHESIZING
+        self.repo.save(meeting)
+
+        try:
+            minutes = self.llm.synthesize_minutes(
+                scratchpad_notes=meeting.scratchpad_notes,
+                transcript_text=meeting.full_verbatim_transcript,
+                template_name=template_id,
+                custom_instructions=tpl["instructions"],
+                force_fallback=(engine == "fallback"),
+            )
+            meeting.minutes = minutes
+            meeting.status = MeetingStatus.COMPLETED
+            self.repo.save(meeting)
+            print(f"[Service] Acta sintetizada en backend para reunión {meeting_id} (motor={engine}, plantilla={template_id}).")
+            return meeting
+        except Exception:
+            meeting.status = MeetingStatus.TRANSCRIBED if meeting.segments else MeetingStatus.ERROR
+            self.repo.save(meeting)
+            raise
+
+    def get_minutes_templates(self) -> List[Dict]:
+        """Retorna las 5 plantillas predefinidas seguidas de la plantilla personalizada."""
+        return load_templates(self._get_data_dir())
+
+    def update_custom_template(
+        self,
+        name: str,
+        instructions: str,
+        description: str = "Plantilla personalizada del usuario",
+    ) -> Dict:
+        """Persiste la plantilla personalizada en data_dir/minutes_templates.json."""
+        return save_custom_template(
+            data_dir=self._get_data_dir(),
+            name=name,
+            instructions=instructions,
+            description=description,
+        )
 
     def _run_meeting_pipeline(self, meeting_id: str, cancel_event: threading.Event) -> None:
         """
-        Pipeline asíncrono bajo demanda:
-        Whisper STT -> LLM Synthesis -> Compresión Opus -> Completed.
+        Pipeline asíncrono bajo demanda (Paso 1 desacoplado):
+        Whisper STT -> Compresión Opus -> TRANSCRIBED.
         Verifica cancel_event en cada etapa para responder al instante si el usuario cancela.
         """
         try:
@@ -178,7 +274,7 @@ class MeetingService:
             has_valid_audio = audio_path and Path(audio_path).exists() and Path(audio_path).stat().st_size > 44
 
             if cancel_event.is_set():
-                meeting.status = MeetingStatus.RECORDED
+                meeting.status = MeetingStatus.TRANSCRIBED if meeting.segments else MeetingStatus.RECORDED
                 self.repo.save(meeting)
                 return
 
@@ -191,7 +287,7 @@ class MeetingService:
 
                 if cancel_event.is_set():
                     print(f"[Worker] Cancelación completada tras transcripción: {meeting_id}")
-                    meeting.status = MeetingStatus.RECORDED
+                    meeting.status = MeetingStatus.TRANSCRIBED if meeting.segments else MeetingStatus.RECORDED
                     self.repo.save(meeting)
                     return
 
@@ -202,28 +298,11 @@ class MeetingService:
                 meeting.segments = []
 
             if cancel_event.is_set():
-                meeting.status = MeetingStatus.RECORDED
+                meeting.status = MeetingStatus.TRANSCRIBED if meeting.segments else MeetingStatus.RECORDED
                 self.repo.save(meeting)
                 return
 
-            # 2. Síntesis de acta con LLM local
-            meeting.status = MeetingStatus.SYNTHESIZING
-            self.repo.save(meeting)
-            print(f"[Worker] Sintetizando acta para reunión {meeting.id}...")
-            minutes = self.llm.synthesize_minutes(
-                scratchpad_notes=meeting.scratchpad_notes,
-                transcript_text=meeting.full_verbatim_transcript
-            )
-
-            if cancel_event.is_set():
-                meeting.status = MeetingStatus.RECORDED
-                self.repo.save(meeting)
-                return
-
-            meeting.minutes = minutes
-            self.repo.save(meeting)
-
-            # 3. Compresión de audio WAV -> Opus (OGG) para reducir 90% de espacio en disco
+            # 2. Compresión de audio WAV -> Opus (OGG) para reducir 90% de espacio en disco
             if has_valid_audio and Path(audio_path).suffix.lower() == ".wav":
                 try:
                     compressed_path = self._compress_wav_to_opus(audio_path)
@@ -231,10 +310,10 @@ class MeetingService:
                 except Exception as e:
                     print(f"[Worker] Error comprimiendo audio a Opus: {e}")
 
-            # 4. Finalización exitosa
-            meeting.status = MeetingStatus.COMPLETED
+            # 3. Finalización de transcripción (el acta se genera bajo demanda en Paso 2)
+            meeting.status = MeetingStatus.TRANSCRIBED
             self.repo.save(meeting)
-            print(f"[Worker] Reunión {meeting_id} procesada exitosamente.")
+            print(f"[Worker] Transcripción de reunión {meeting_id} completada. Estado: TRANSCRIBED.")
 
         except Exception as e:
             print(f"[Worker] Error procesando reunión {meeting_id}: {e}")

@@ -1,8 +1,12 @@
 import httpx
 import re
-from typing import List, Optional
+from typing import Optional
 from ...domain.models import MeetingMinutes
 from ...domain.ports import LLMEnginePort
+from ...domain.minutes_templates import (
+    extract_action_items_from_markdown,
+    get_template_by_id,
+)
 from ...config import config
 
 
@@ -16,9 +20,19 @@ class LocalLLMAdapter(LLMEnginePort):
         self,
         scratchpad_notes: str,
         transcript_text: str,
-        template_name: str = "standard"
+        template_name: str = "standard",
+        custom_instructions: Optional[str] = None,
+        force_fallback: bool = False,
     ) -> MeetingMinutes:
-        prompt = self._build_prompt(scratchpad_notes, transcript_text, template_name)
+        if force_fallback:
+            return self._fallback_synthesis(scratchpad_notes, transcript_text)
+
+        prompt = self._build_prompt(
+            scratchpad_notes=scratchpad_notes,
+            transcript_text=transcript_text,
+            template_name=template_name,
+            custom_instructions=custom_instructions,
+        )
 
         # 1. Intentar llamar a Ollama local
         try:
@@ -41,7 +55,18 @@ class LocalLLMAdapter(LLMEnginePort):
         # 2. Respaldo determinista sin servidor LLM
         return self._fallback_synthesis(scratchpad_notes, transcript_text)
 
-    def _build_prompt(self, scratchpad_notes: str, transcript_text: str, template_name: str) -> str:
+    def _build_prompt(
+        self,
+        scratchpad_notes: str,
+        transcript_text: str,
+        template_name: str,
+        custom_instructions: Optional[str] = None,
+    ) -> str:
+        template_instructions = (custom_instructions or "").strip()
+        if not template_instructions:
+            template = get_template_by_id(config.db_path.parent, template_name)
+            template_instructions = template["instructions"]
+
         return f"""Eres un secretario ejecutivo de alto nivel. Tu tarea es redactar un ACTA DE REUNIÓN estructurada, profesional y clara.
 
 Tienes dos fuentes de información:
@@ -57,32 +82,15 @@ Tienes dos fuentes de información:
 
 Instrucciones:
 - Redacta el acta en español neutro y profesional.
-- Estructura obligatoria en Markdown:
-  ## Resumen Ejecutivo
-  (2-3 párrafos concisos destacando el propósito y el resultado principal)
-
-  ## Temas Tratados
-  (Lista de puntos clave abordados en la conversación)
-
-  ## Decisiones Tomadas
-  (Acuerdos explícitos alcanzados entre las partes)
-
-  ## Tareas y Próximos Pasos
-  (Checklist en formato: - [ ] [Responsable]: Tarea o compromiso específico)
+- {template_instructions}
 
 Entrega ÚNICAMENTE el contenido del acta en Markdown."""
 
     def _parse_markdown_into_minutes(self, raw_md: str) -> MeetingMinutes:
         summary_items = []
         decisions = []
-        actions = []
+        actions = extract_action_items_from_markdown(raw_md)
         topics = []
-
-        # Extraer checkboxes de tareas
-        for line in raw_md.splitlines():
-            line_str = line.strip()
-            if line_str.startswith("- [ ]") or line_str.startswith("* [ ]") or line_str.startswith("- [x]"):
-                actions.append(line_str)
 
         return MeetingMinutes(
             executive_summary=summary_items,

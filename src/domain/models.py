@@ -15,6 +15,7 @@ class MeetingStatus(str, Enum):
     RECORDED = "recorded"
     QUEUED = "queued"
     TRANSCRIBING = "transcribing"
+    TRANSCRIBED = "transcribed"
     SYNTHESIZING = "synthesizing"
     COMPLETED = "completed"
     ERROR = "error"

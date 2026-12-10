@@ -50,6 +50,23 @@ class ScratchpadUpdateRequest(BaseModel):
     notes: str
 
 
+class SaveMinutesRequest(BaseModel):
+    raw_markdown: str
+    engine: str = "chrome-nano"
+    template_id: str = "standard"
+
+
+class SynthesizeMinutesRequest(BaseModel):
+    engine: str = "ollama"
+    template_id: str = "standard"
+
+
+class CustomTemplateUpdateRequest(BaseModel):
+    name: str = "Personalizada"
+    instructions: str
+    description: str = "Plantilla personalizada del usuario"
+
+
 # Endpoints API
 @app.get("/api/audio/devices")
 def get_audio_devices():
@@ -241,6 +258,73 @@ def cancel_processing(meeting_id: str):
             "id": meeting.id,
             "status": meeting.status.value
         }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.put("/api/meetings/{meeting_id}/minutes")
+def save_meeting_minutes(meeting_id: str, req: SaveMinutesRequest):
+    """Persiste el acta generada localmente en el cliente (por ejemplo, Chrome Gemini Nano)."""
+    try:
+        meeting = service.save_client_minutes(
+            meeting_id=meeting_id,
+            raw_markdown=req.raw_markdown,
+            engine=req.engine,
+            template_id=req.template_id,
+        )
+        return {
+            "id": meeting.id,
+            "status": meeting.status.value,
+            "minutes_markdown": meeting.minutes.raw_markdown if meeting.minutes else "",
+            "action_items": meeting.minutes.action_items if meeting.minutes else [],
+        }
+    except ValueError as e:
+        status_code = 404 if "no encontrada" in str(e).lower() else 400
+        raise HTTPException(status_code=status_code, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/meetings/{meeting_id}/synthesize")
+def synthesize_meeting_minutes(meeting_id: str, req: SynthesizeMinutesRequest):
+    """Genera o regenera el acta en el backend mediante Ollama o el respaldo extractivo."""
+    try:
+        meeting = service.synthesize_minutes_backend(
+            meeting_id=meeting_id,
+            engine=req.engine,
+            template_id=req.template_id,
+        )
+        return {
+            "id": meeting.id,
+            "status": meeting.status.value,
+            "minutes_markdown": meeting.minutes.raw_markdown if meeting.minutes else "",
+            "action_items": meeting.minutes.action_items if meeting.minutes else [],
+        }
+    except ValueError as e:
+        status_code = 404 if "no encontrada" in str(e).lower() else 400
+        raise HTTPException(status_code=status_code, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/templates")
+def get_templates():
+    """Devuelve las 5 plantillas predefinidas más la plantilla personalizada."""
+    return {"templates": service.get_minutes_templates()}
+
+
+@app.put("/api/templates/custom")
+def update_custom_template(req: CustomTemplateUpdateRequest):
+    """Actualiza y persiste la plantilla personalizada del usuario."""
+    try:
+        updated = service.update_custom_template(
+            name=req.name,
+            instructions=req.instructions,
+            description=req.description,
+        )
+        return {"template": updated}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
