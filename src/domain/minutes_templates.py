@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -240,6 +241,7 @@ def extract_action_items_from_markdown(raw_md: str) -> List[str]:
     actions: List[str] = []
     for line in (raw_md or "").splitlines():
         line_str = line.strip()
-        if line_str.startswith("- [ ]") or line_str.startswith("* [ ]") or line_str.startswith("- [x]"):
-            actions.append(line_str)
+        m = re.match(r"^(?:[-*]\s+)+(\[(?: |x|X)\]\s*.*)$", line_str)
+        if m:
+            actions.append(f"- {m.group(1)}")
     return actions

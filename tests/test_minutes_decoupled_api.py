@@ -140,6 +140,7 @@ class TestMinutesDecoupledAPI(unittest.TestCase):
             "## Resumen Ejecutivo\nReunión completada.\n\n"
             "## Tareas y Próximos Pasos\n"
             "- [ ] [Ana]: Enviar informe final\n"
+            "- - [ ] Validar nota duplicada\n"
             "- [x] Revisar presupuesto\n"
         )
 
@@ -151,7 +152,14 @@ class TestMinutesDecoupledAPI(unittest.TestCase):
         )
 
         self.assertEqual(updated.status, MeetingStatus.COMPLETED)
-        self.assertEqual(len(updated.minutes.action_items), 2)
+        self.assertEqual(
+            updated.minutes.action_items,
+            [
+                "- [ ] [Ana]: Enviar informe final",
+                "- [ ] Validar nota duplicada",
+                "- [x] Revisar presupuesto",
+            ],
+        )
         exported_files = list(self.minutes_dir.glob(f"*_{meeting.id[:8]}_acta.md"))
         self.assertEqual(len(exported_files), 1)
         self.assertIn("Enviar informe final", exported_files[0].read_text(encoding="utf-8"))

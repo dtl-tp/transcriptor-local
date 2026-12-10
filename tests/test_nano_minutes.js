@@ -99,8 +99,15 @@ test('generateMinutes single-pass uses Spanish options, strips markdown fences a
   assert.equal(res.chunks, 1);
   assert.equal(res.markdown, '## Resumen Ejecutivo\nTodo acordado.');
   assert.deepEqual(createOpts.expectedOutputs, [{ type: 'text', languages: ['es'] }]);
+  assert.ok(createOpts.initialPrompts[0].content.includes('Interlocutor (Llamada)'));
+  assert.ok(createOpts.initialPrompts[0].content.includes('NUNCA copies etiquetas'));
   assert.equal(destroyedCount, 1);
   assert.equal(progressEvents[0].stage, 'single-pass');
+
+  assert.equal(
+    NanoMinutesEngine.stripCodeFences('```markdown\n- - [ ] Tarea duplicada\n* - [x] Hecha\n```'),
+    '- [ ] Tarea duplicada\n- [x] Hecha'
+  );
 });
 
 test('generateMinutes Map-Reduce chunks long transcript, destroys every session and injects template + notes', async () => {

@@ -1392,7 +1392,7 @@ function renderMarkdown(md) {
     .replace(/^# (.*$)/gim, '<h1>$1</h1>')
     .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/gim, '<em>$1</em>')
-    .replace(/^- \[( |x)\] (.*$)/gim, (match, checked, text) => {
+    .replace(/^\s*(?:[-*]\s+)*[-*]\s+\[( |x)\]\s+(.*$)/gim, (match, checked, text) => {
       const isChecked = checked.toLowerCase() === 'x' ? 'checked' : '';
       return `<li style="list-style:none;"><input type="checkbox" ${isChecked} disabled> ${text}</li>`;
     })

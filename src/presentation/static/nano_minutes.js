@@ -98,6 +98,7 @@
     if (fenceMatch) {
       cleaned = fenceMatch[1].trim();
     }
+    cleaned = cleaned.replace(/^(\s*)(?:[-*]\s+)+(\[[ xX]\])/gm, '$1- $2');
     return cleaned;
   }
 
@@ -195,6 +196,7 @@
       'Reglas estrictas:\n' +
       '- Utiliza únicamente información presente en los apuntes y en la transcripción proporcionada.\n' +
       '- No inventes nombres, fechas, cifras ni acuerdos no mencionados.\n' +
+      '- NUNCA copies etiquetas técnicas de canal como "Interlocutor (Llamada)" o "Tú (Micrófono)" en la redacción del acta; si se identifican nombres reales en el título, apuntes o conversación úsalos, y si no, redacta de forma natural e impersonal ("Se expuso que...", "Se acordó...") o con referencias neutras ("el interlocutor", "el participante", "el equipo").\n' +
       '- Entrega EXCLUSIVAMENTE el acta en formato Markdown siguiendo exactamente estas indicaciones de estructura:\n' +
       `${tplInstructions}`
     );
@@ -391,7 +393,7 @@
           {
             role: 'system',
             content:
-              'Eres un asistente analítico de reuniones. Extrae de forma concisa y factual en español los temas, acuerdos, datos y tareas de cada fragmento.',
+              'Eres un asistente analítico de reuniones. Extrae de forma concisa y factual en español los temas, acuerdos, datos y tareas de cada fragmento. No repitas etiquetas técnicas como "Interlocutor (Llamada)" o "Tú (Micrófono)"; usa nombres reales si constan o referencias neutras/impersonales.',
           },
         ],
         temperature: 0.2,

@@ -82,6 +82,7 @@ Tienes dos fuentes de información:
 
 Instrucciones:
 - Redacta el acta en español neutro y profesional.
+- No copies etiquetas técnicas de canal como "Interlocutor (Llamada)" o "Tú (Micrófono)"; usa nombres reales si aparecen en los apuntes o diálogo, o redacta de forma natural e impersonal.
 - {template_instructions}
 
 Entrega ÚNICAMENTE el contenido del acta en Markdown."""
