@@ -289,6 +289,7 @@ class TestMinutesDecoupledAPI(unittest.TestCase):
             'id="select-ai-engine"',
             'id="select-minutes-template"',
             'id="btn-generate-minutes"',
+            'id="btn-inline-copy-minutes"',
             'id="modal-custom-template"',
         ):
             self.assertIn(required_id, html)

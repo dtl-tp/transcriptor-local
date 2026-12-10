@@ -105,8 +105,8 @@ test('generateMinutes single-pass uses Spanish options, strips markdown fences a
   assert.equal(progressEvents[0].stage, 'single-pass');
 
   assert.equal(
-    NanoMinutesEngine.stripCodeFences('```markdown\n- - [ ] Tarea duplicada\n* - [x] Hecha\n```'),
-    '- [ ] Tarea duplicada\n- [x] Hecha'
+    NanoMinutesEngine.stripCodeFences('```markdown\n* **Tema A**: detalle\n* Punto B\n- - [ ] Tarea duplicada\n* - [x] Hecha\n```'),
+    '- **Tema A**: detalle\n- Punto B\n- [ ] Tarea duplicada\n- [x] Hecha'
   );
 });
 

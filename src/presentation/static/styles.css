@@ -405,16 +405,72 @@ body {
   line-height: 1.7;
 }
 
-.markdown-body h2 {
-  font-size: 18px;
-  margin: 20px 0 10px;
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 {
+  margin: 18px 0 10px;
   border-bottom: 1px solid var(--border);
   padding-bottom: 6px;
 }
 
-.markdown-body ul {
-  padding-left: 20px;
-  margin-bottom: 16px;
+.markdown-body h1:first-child,
+.markdown-body h2:first-child,
+.markdown-body h3:first-child {
+  margin-top: 0;
+}
+
+.markdown-body h2 {
+  font-size: 18px;
+}
+
+.markdown-body h3 {
+  font-size: 15px;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.markdown-body p {
+  margin-bottom: 12px;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 22px;
+  margin-bottom: 14px;
+}
+
+.markdown-body li {
+  margin-bottom: 6px;
+}
+
+.markdown-body li.checklist-item {
+  list-style: none;
+  margin-left: -18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.markdown-body li.checklist-item input[type="checkbox"] {
+  margin-top: 5px;
+}
+
+.markdown-body blockquote {
+  border-left: 3px solid var(--primary);
+  padding: 6px 12px;
+  margin: 12px 0;
+  color: var(--text-muted);
+  background: rgba(59, 130, 246, 0.08);
+  border-radius: 0 6px 6px 0;
+}
+
+.minutes-output-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 /* Transcript Timeline */

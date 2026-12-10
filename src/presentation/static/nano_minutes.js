@@ -99,6 +99,7 @@
       cleaned = fenceMatch[1].trim();
     }
     cleaned = cleaned.replace(/^(\s*)(?:[-*]\s+)+(\[[ xX]\])/gm, '$1- $2');
+    cleaned = cleaned.replace(/^(\s*)\*\s+/gm, '$1- ');
     return cleaned;
   }
 

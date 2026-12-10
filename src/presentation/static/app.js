@@ -80,6 +80,9 @@ const btnDownloadAudio = document.getElementById('btn-download-audio');
 const btnDeleteAudio = document.getElementById('btn-delete-audio');
 const btnCopyMinutes = document.getElementById('btn-copy-minutes');
 const btnDownloadMinutes = document.getElementById('btn-download-minutes');
+const minutesOutputToolbar = document.getElementById('minutes-output-toolbar');
+const btnInlineCopyMinutes = document.getElementById('btn-inline-copy-minutes');
+const btnInlineDownloadMinutes = document.getElementById('btn-inline-download-minutes');
 const btnCopyTranscript = document.getElementById('btn-copy-transcript');
 const btnDownloadTranscript = document.getElementById('btn-download-transcript');
 const btnDeleteMeeting = document.getElementById('btn-delete-meeting');
@@ -225,12 +228,19 @@ function setupEventListeners() {
   });
 
   // Botones de copiado
-  btnCopyMinutes.addEventListener('click', () => {
+  function copyMinutesWithFeedback(btn) {
     const text = detailMinutes.dataset.raw || detailMinutes.innerText;
+    if (!text) return;
     navigator.clipboard.writeText(text);
-    btnCopyMinutes.innerText = '✅ ¡Copiado!';
-    setTimeout(() => btnCopyMinutes.innerText = '📋 Copiar Acta', 2000);
-  });
+    const original = btn.innerText;
+    btn.innerText = '✅ ¡Copiado!';
+    setTimeout(() => btn.innerText = original, 2000);
+  }
+
+  btnCopyMinutes.addEventListener('click', () => copyMinutesWithFeedback(btnCopyMinutes));
+  if (btnInlineCopyMinutes) {
+    btnInlineCopyMinutes.addEventListener('click', () => copyMinutesWithFeedback(btnInlineCopyMinutes));
+  }
 
   btnCopyTranscript.addEventListener('click', () => {
     const text = detailTranscript.dataset.raw || detailTranscript.innerText;
@@ -955,24 +965,31 @@ async function openMeetingDetail(meetingId, updateActiveSelection = true) {
 
     // 1. Renderizar Acta de Resumen
     detailMinutes.dataset.raw = m.minutes_markdown;
+    const downloadUrl = `/api/meetings/${m.id}/minutes/download`;
     if (m.minutes_markdown) {
       detailMinutes.innerHTML = renderMarkdown(m.minutes_markdown);
+      if (minutesOutputToolbar) minutesOutputToolbar.style.display = 'flex';
       if (btnDownloadMinutes) {
-        btnDownloadMinutes.href = `/api/meetings/${m.id}/minutes/download`;
+        btnDownloadMinutes.href = downloadUrl;
         btnDownloadMinutes.style.display = 'inline-flex';
       }
-    } else if (isProcessing) {
-      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">Procesando reunión en segundo plano...</p>';
-      if (btnDownloadMinutes) btnDownloadMinutes.style.display = 'none';
-    } else if (isRecorded) {
-      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Grabación guardada. Haz clic en "Transcribir Audio" para obtener la transcripción primero.)</p>';
-      if (btnDownloadMinutes) btnDownloadMinutes.style.display = 'none';
-    } else if (isTranscribed) {
-      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Transcripción lista. Selecciona un motor de IA y plantilla arriba y haz clic en "Generar Acta".)</p>';
-      if (btnDownloadMinutes) btnDownloadMinutes.style.display = 'none';
+      if (btnInlineDownloadMinutes) {
+        btnInlineDownloadMinutes.href = downloadUrl;
+        btnInlineDownloadMinutes.style.display = 'inline-flex';
+      }
     } else {
-      detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Sin acta disponible para esta sesión)</p>';
+      if (minutesOutputToolbar) minutesOutputToolbar.style.display = 'none';
       if (btnDownloadMinutes) btnDownloadMinutes.style.display = 'none';
+      if (btnInlineDownloadMinutes) btnInlineDownloadMinutes.style.display = 'none';
+      if (isProcessing) {
+        detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">Procesando reunión en segundo plano...</p>';
+      } else if (isRecorded) {
+        detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Grabación guardada. Haz clic en "Transcribir Audio" para obtener la transcripción primero.)</p>';
+      } else if (isTranscribed) {
+        detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Transcripción lista. Selecciona un motor de IA y plantilla arriba y haz clic en "Generar Acta".)</p>';
+      } else {
+        detailMinutes.innerHTML = '<p style="color:var(--text-muted);font-style:italic;">(Sin acta disponible para esta sesión)</p>';
+      }
     }
 
     // 2. Renderizar Transcripción Original con Oradores
@@ -1379,26 +1396,93 @@ async function saveCustomTemplateFromModal() {
   }
 }
 
-// Markdown parser básico (con escape HTML previo para evitar XSS o pérdida de marcadores <...>)
+function formatInlineMarkdown(text) {
+  return String(text || '')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^\s*](?:[^*\n]*?[^\s*])?)\*/g, '<em>$1</em>');
+}
+
+// Renderizador Markdown seguro por bloques (encabezados, listas * y -, numeradas, checklists y citas)
 function renderMarkdown(md) {
   const escaped = String(md || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-  let html = escaped
-    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
-    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
-    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-    .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
-    .replace(/\*(.*?)\*/gim, '<em>$1</em>')
-    .replace(/^\s*(?:[-*]\s+)*[-*]\s+\[( |x)\]\s+(.*$)/gim, (match, checked, text) => {
-      const isChecked = checked.toLowerCase() === 'x' ? 'checked' : '';
-      return `<li style="list-style:none;"><input type="checkbox" ${isChecked} disabled> ${text}</li>`;
-    })
-    .replace(/^- (.*$)/gim, '<li>$1</li>');
+  const lines = escaped.split(/\r?\n/);
+  const out = [];
+  let listType = null;
 
-  return html.replace(/\n\n/g, '<br>');
+  const closeList = () => {
+    if (listType) {
+      out.push(`</${listType}>`);
+      listType = null;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      closeList();
+      continue;
+    }
+
+    const headingMatch = trimmed.match(/^(#{1,3})\s+(.*)$/);
+    if (headingMatch) {
+      closeList();
+      const level = headingMatch[1].length;
+      out.push(`<h${level}>${formatInlineMarkdown(headingMatch[2])}</h${level}>`);
+      continue;
+    }
+
+    const quoteMatch = trimmed.match(/^&gt;\s?(.*)$/);
+    if (quoteMatch) {
+      closeList();
+      out.push(`<blockquote>${formatInlineMarkdown(quoteMatch[1])}</blockquote>`);
+      continue;
+    }
+
+    const checkMatch = trimmed.match(/^(?:[-*]\s+)*[-*]\s+\[( |x|X)\]\s+(.*)$/);
+    if (checkMatch) {
+      if (listType !== 'ul') {
+        closeList();
+        out.push('<ul>');
+        listType = 'ul';
+      }
+      const isChecked = checkMatch[1].toLowerCase() === 'x' ? 'checked' : '';
+      out.push(`<li class="checklist-item"><input type="checkbox" ${isChecked} disabled> <span>${formatInlineMarkdown(checkMatch[2])}</span></li>`);
+      continue;
+    }
+
+    const bulletMatch = trimmed.match(/^[-*]\s+(.*)$/);
+    if (bulletMatch) {
+      if (listType !== 'ul') {
+        closeList();
+        out.push('<ul>');
+        listType = 'ul';
+      }
+      out.push(`<li>${formatInlineMarkdown(bulletMatch[1])}</li>`);
+      continue;
+    }
+
+    const orderedMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+    if (orderedMatch) {
+      if (listType !== 'ol') {
+        closeList();
+        out.push('<ol>');
+        listType = 'ol';
+      }
+      out.push(`<li>${formatInlineMarkdown(orderedMatch[1])}</li>`);
+      continue;
+    }
+
+    closeList();
+    out.push(`<p>${formatInlineMarkdown(trimmed)}</p>`);
+  }
+
+  closeList();
+  return out.join('\n');
 }
 
 function escapeHtml(text) {

@@ -267,6 +267,16 @@
             </div>
           </div>
 
+          <div id="minutes-output-toolbar" class="minutes-output-toolbar" style="display:none;">
+            <span style="font-size:12px;color:var(--text-muted);">Acciones del acta:</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button id="btn-inline-copy-minutes" class="btn btn-sm btn-secondary" type="button">📋 Copiar Acta</button>
+              <a id="btn-inline-download-minutes" class="btn btn-sm btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Descargar acta en formato Markdown (.md)" download>
+                ⬇️ Descargar (.md)
+              </a>
+            </div>
+          </div>
+
           <div id="detail-minutes" class="markdown-body">
             <!-- Renderizado del acta -->
           </div>
