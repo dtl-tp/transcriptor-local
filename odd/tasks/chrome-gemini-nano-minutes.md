@@ -16,7 +16,7 @@
 - [x] `N1` | S1, S3-S6 | inline | 0943dbd | Desacoplamiento backend (`MeetingStatus.TRANSCRIBED`), dominio y persistencia de 6 plantillas de acta y endpoints REST + pruebas unitarias (`Orchestrator`: Neon Medium + Hydrogen Medium)
 - [x] `N2` | S1-S5 | inline | fd40669 | Motor frontend Chrome Gemini Nano (`LanguageModel` en español + Map-Reduce + fallback `Summarizer`) y controles UI para flujo en 2 pasos, selector de motor y 6 plantillas (`Orchestrator` Alta Precisión: Neon High + Hydrogen High)
 - [x] `N3` | S1-S6 | inline | 3591c38, 9ceba2c | Verificación integral y prueba real en Chrome (`Orchestrator` / `Gemini 4 Carbon Low` o `Hydrogen Medium`)
-- [ ] `N4` | S6 | inline | pending | Empaquetado y merge a `main` solo tras confirmación explícita del usuario (`Gemini 4 Carbon Low` o `Hydrogen Medium`)
+- [x] `N4` | S6 | inline | main | Empaquetado (`D:\Transcriptor-Corporativo.zip`) y merge a `main` tras confirmación explícita del usuario (`Gemini 4 Hydrogen Medium`)
 
 ## Log
 - `L1`: "En la parte de Windows he descubierto que Chrome usa por defecto una IA en local con Gemini Nano (Modelo local de IA de Chrome (OptGuideOnDeviceModel)) y quería saber si podemos utilizar este modelo de IA en local para realizar el acta del transcriptor sin que se intercambie ni salga info de local y no se comparta información."
